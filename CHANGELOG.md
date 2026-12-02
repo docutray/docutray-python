@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
 ### Added
 
 - `client.split` (sync and async): split a file with several documents into typed segments ([docutray/docutray#1364](https://github.com/docutray/docutray/issues/1364)). `create()` starts a split (`POST /api/split-async`, by file, URL or base64, with 1 to 20 candidate codes and optional `document_metadata`) and returns a `SplitStatus` with `wait()` / `wait_async()`; `get_status()` and `wait(split_id)` read and poll a split until `SUCCESS` or `FAILED`. Candidates are checked before sending (empty, more than 20, or `otro`). `with_raw_response` included.
@@ -143,6 +145,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pre-commit hooks for code quality enforcement
 - Full test coverage for all public APIs
 
-[Unreleased]: https://github.com/docutray/docutray-python/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/docutray/docutray-python/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/docutray/docutray-python/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/docutray/docutray-python/compare/v0.2.1...v0.3.0
 [0.1.0]: https://github.com/docutray/docutray-python/releases/tag/v0.1.0
