@@ -16,6 +16,12 @@ Full API documentation is available at [docs.docutray.com](https://docs.docutray
 pip install docutray
 ```
 
+To crop the segments of a split (`docutray.split`):
+
+```bash
+pip install "docutray[split]"
+```
+
 For API reference generation tools (maintainers only):
 
 ```bash
@@ -295,6 +301,78 @@ result = client.identify.run(
     document_metadata={"customer_id": "12345"},
 )
 ```
+
+### Split
+
+Split a file that holds several documents (a scanned bundle of invoices and
+receipts, a photo of three receipts) into typed **segments**: one per document,
+with its page range, its document type among your candidates (or `otro` for pages
+that match none) and, in beta, the **regions** where it sits on each page. Split
+is asynchronous only and does not extract data.
+
+```python
+split = client.split.create(
+    file=Path("bundle.pdf"),
+    document_type_code_options=["factura", "boleta"],  # 1 to 20, without "otro"
+    document_metadata={"batch": "2026-12-01"},  # optional, up to 64 KB, echoed back
+)
+
+result = split.wait()  # returns on SUCCESS and on FAILED
+if result.is_success():
+    for segment in result.segments or []:
+        print(segment.index, segment.document_type.code, segment.pages.start,
+              segment.pages.end, segment.flags.multiple_documents_on_page)
+else:
+    print(result.error)
+
+# Elsewhere (for example in a SPLIT_COMPLETED webhook handler)
+status = client.split.get_status(split_id)
+final = client.split.wait(split_id, poll_interval=2)
+```
+
+`pages` are 1-based and inclusive, and two consecutive segments can share their
+border page. Each region is `{page, box: {x0, y0, x1, y1}}`, with coordinates
+from 0 to 1 on the page as displayed, without margin; `regions` is `None` when no
+location is known. See the [split guide](https://docs.docutray.com/docs/guides/split).
+With `AsyncClient`, `await client.split.create(...)` and `await split.wait_async()`.
+
+#### Crop each segment and convert it
+
+`docutray.split` turns a segment into its own file, ready for `convert`. It needs
+the `split` extra (`pip install "docutray[split]"`: pypdf, pypdfium2, Pillow and
+cryptography).
+
+```python
+from docutray.split import crop_segment
+
+path = Path("bundle.pdf")
+for segment in result.segments or []:
+    if segment.document_type.code == "otro":
+        continue  # nothing to extract
+    crop = crop_segment(path, segment)
+    client.convert.run_async(
+        file=crop.as_file(),  # named segment-<index>-<code>.pdf or .png
+        content_type=crop.content_type,
+        document_type_code=segment.document_type.code,
+        document_metadata={"split_id": result.split_id, "segment_index": segment.index},
+    )
+```
+
+- Without regions, or when every region is a whole page, a PDF segment becomes a
+  new PDF with its pages, copied without rendering (a PDF with only an owner
+  password, which Docutray accepts, is decrypted on the way); an image is
+  returned as-is.
+- Otherwise each region is cropped with a 2 % margin per side (`margin=`), after
+  rendering PDF pages at 200 dpi (`dpi=`) or applying an image's EXIF
+  orientation. One region gives a PNG; several pieces give a PDF with one page
+  per piece. A page without a region goes whole.
+- `expand_box()` and `segment_pieces()` are available for your own cropping code.
+
+Without the extra, `docutray.split` still imports, and a crop that needs it
+raises an `ImportError` that says what to install.
+
+Parse split webhook bodies with `SplitWebhookPayload` (`SPLIT_STARTED`,
+`SPLIT_COMPLETED`, `SPLIT_FAILED`).
 
 ### Document Types
 

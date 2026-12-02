@@ -32,3 +32,4 @@ python identify_document.py
 | `identify_document.py` | Identify document type with confidence scores | File + URL |
 | `convert_document.py` | Convert document and extract structured data | File + URL |
 | `execute_steps.py` | Execute a predefined processing step | File + URL |
+| `split_document.py` | Split a file into documents, crop each segment and convert it (needs `docutray[split]`) | File + candidate codes as arguments |
