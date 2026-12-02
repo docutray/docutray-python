@@ -44,6 +44,14 @@ Changelog = "https://github.com/docutray/docutray-python/blob/main/CHANGELOG.md"
 docs = [
     "griffe>=1.0",
 ]
+split = [
+    # docutray.split: crop each segment of a split (pages and regions)
+    "pypdf>=4.0",
+    "pypdfium2>=4.0",
+    "Pillow>=10.0",
+    # pypdf needs it to read AES-encrypted PDFs (owner password only)
+    "cryptography>=41.0",
+]
 
 [dependency-groups]
 dev = [
@@ -54,6 +62,11 @@ dev = [
     "mypy>=1.8",
     "ruff>=0.3",
     "python-dotenv>=1.2.1",
+    # Tests of docutray.split (same packages as the `split` extra)
+    "pypdf>=4.0",
+    "pypdfium2>=4.0",
+    "Pillow>=10.0",
+    "cryptography>=41.0",
 ]
 
 [build-system]
@@ -87,6 +100,11 @@ strict = true
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+# pypdfium2 ships no type information
+module = ["pypdfium2", "pypdfium2.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
