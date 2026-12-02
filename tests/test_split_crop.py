@@ -306,3 +306,74 @@ class TestMissingDependencies:
         for name in ("pypdf", "pypdfium2", "PIL"):
             monkeypatch.setitem(sys.modules, name, None)
         assert crop_segment(png, segment(1, 1, None)).content == png
+
+
+class TestReviewFixes:
+    def test_binary_file_already_read_is_read_from_the_start(self) -> None:
+        png = two_color_png()
+        handle = io.BytesIO(png)
+        handle.read()  # e.g. consumed by client.split.create(file=handle)
+        crop = crop_segment(handle, segment(1, 1, None))
+        assert crop.content == png
+        assert handle.tell() == len(png)  # position restored
+
+    def test_empty_file(self) -> None:
+        with pytest.raises(ValueError, match="empty"):
+            crop_segment(b"", segment(1, 1, None), content_type="application/pdf")
+
+    def test_filled_form_fields_are_rendered(self) -> None:
+        data = (FIXTURES / "filled-form.pdf").read_bytes()
+        crop = crop_segment(
+            data,
+            segment(
+                1, 1, [{"page": 1, "box": {"x0": 0, "y0": 0, "x1": 0.99, "y1": 0.99}}]
+            ),
+        )
+        with Image.open(io.BytesIO(crop.content)) as image:
+            assert sum(image.convert("L").histogram()[:128]) > 100
+
+    def test_transparent_pixels_become_white(self) -> None:
+        image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+        output = io.BytesIO()
+        image.save(output, "PNG")
+        crop = crop_segment(
+            output.getvalue(),
+            segment(
+                1, 1, [{"page": 1, "box": {"x0": 0.2, "y0": 0.2, "x1": 0.8, "y1": 0.8}}]
+            ),
+        )
+        with Image.open(io.BytesIO(crop.content)) as cropped:
+            assert cropped.convert("RGB").getpixel((10, 10)) == (255, 255, 255)
+
+    def test_16_bit_grayscale_is_rescaled(self) -> None:
+        image = Image.new("I;16", (100, 100), 32768)
+        output = io.BytesIO()
+        image.save(output, "PNG")
+        crop = crop_segment(
+            output.getvalue(),
+            segment(
+                1, 1, [{"page": 1, "box": {"x0": 0.2, "y0": 0.2, "x1": 0.8, "y1": 0.8}}]
+            ),
+        )
+        with Image.open(io.BytesIO(crop.content)) as cropped:
+            assert cropped.convert("L").getpixel((10, 10)) == 128
+
+    def test_concurrent_renders(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        data = (FIXTURES / "aes128-owner.pdf").read_bytes()
+        box = {"x0": 0, "y0": 0, "x1": 1, "y1": 0.5}
+
+        def crop(page: int) -> int:
+            result = crop_segment(
+                data, segment(page, page, [{"page": page, "box": box}])
+            )
+            return len(result.content)
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            sizes = list(pool.map(crop, range(1, 7)))
+        assert all(size > 0 for size in sizes)
+
+    def test_split_box_is_hashable(self) -> None:
+        box = SplitBox(x0=0, y0=0, x1=0.5, y1=0.5)
+        assert len({SegmentPiece(1, box), SegmentPiece(1, box)}) == 1

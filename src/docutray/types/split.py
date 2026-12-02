@@ -28,7 +28,8 @@ class SplitBox(BaseModel):
     :func:`docutray.split.expand_box`).
     """
 
-    model_config = ConfigDict(extra="allow")
+    # Frozen, so it is hashable (SegmentPiece and sets of boxes).
+    model_config = ConfigDict(extra="allow", frozen=True)
 
     x0: float
     y0: float
@@ -174,8 +175,10 @@ class SplitStatus(BaseModel):
 
         Args:
             poll_interval: Seconds between status checks. Defaults to 2.0.
-            timeout: Maximum seconds to wait. Defaults to 900.0 (15 minutes):
-                a split of 100 pages can take several minutes.
+            timeout: Maximum seconds to wait. Defaults to 1800.0 (30 minutes):
+                a split of 100 pages can take over 25 minutes. A timeout does
+                not cancel the split: resume with ``client.split.wait(split_id)``,
+                never with a new ``create()`` (it would be billed again).
             on_status: Optional callback invoked with each status update.
 
         Returns:
@@ -191,8 +194,10 @@ class SplitStatus(BaseModel):
 
         return wait_for_completion(
             self,
-            poll_interval=poll_interval or DEFAULT_POLL_INTERVAL,
-            timeout=timeout or DEFAULT_SPLIT_POLL_TIMEOUT,
+            poll_interval=(
+                DEFAULT_POLL_INTERVAL if poll_interval is None else poll_interval
+            ),
+            timeout=DEFAULT_SPLIT_POLL_TIMEOUT if timeout is None else timeout,
             on_status=on_status,
         )
 
@@ -209,8 +214,10 @@ class SplitStatus(BaseModel):
 
         Args:
             poll_interval: Seconds between status checks. Defaults to 2.0.
-            timeout: Maximum seconds to wait. Defaults to 900.0 (15 minutes):
-                a split of 100 pages can take several minutes.
+            timeout: Maximum seconds to wait. Defaults to 1800.0 (30 minutes):
+                a split of 100 pages can take over 25 minutes. A timeout does
+                not cancel the split: resume with ``client.split.wait(split_id)``,
+                never with a new ``create()`` (it would be billed again).
             on_status: Optional callback (sync or async) invoked with each update.
 
         Returns:
@@ -224,7 +231,9 @@ class SplitStatus(BaseModel):
 
         return await wait_for_completion_async(
             self,
-            poll_interval=poll_interval or DEFAULT_POLL_INTERVAL,
-            timeout=timeout or DEFAULT_SPLIT_POLL_TIMEOUT,
+            poll_interval=(
+                DEFAULT_POLL_INTERVAL if poll_interval is None else poll_interval
+            ),
+            timeout=DEFAULT_SPLIT_POLL_TIMEOUT if timeout is None else timeout,
             on_status=on_status,
         )

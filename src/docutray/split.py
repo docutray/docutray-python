@@ -35,6 +35,7 @@ Example:
 from __future__ import annotations
 
 import io
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, Literal
@@ -61,6 +62,9 @@ SPLIT_RENDER_DPI = 200
 """Resolution at which PDF pages are rendered to crop them by region."""
 
 INSTALL_HINT = 'pip install "docutray[split]"'
+
+# PDFium is not thread-safe: every use of pypdfium2 in this module holds it.
+_PDFIUM_LOCK = threading.Lock()
 
 _EXTENSIONS = {
     "application/pdf": ".pdf",
@@ -253,15 +257,28 @@ def _missing(error: Exception) -> ImportError:
 
 def _read(file: Path | str | bytes | BinaryIO) -> tuple[bytes, str | None]:
     if isinstance(file, bytes | bytearray):
-        return bytes(file), None
-    if isinstance(file, str | Path):
+        data, name = bytes(file), None
+    elif isinstance(file, str | Path):
         path = Path(file)
-        return path.read_bytes(), path.name
-    data = file.read()
-    if not isinstance(data, bytes | bytearray):
-        raise TypeError("crop_segment expects a path, bytes or a binary file")
-    name = getattr(file, "name", None)
-    return bytes(data), name if isinstance(name, str) else None
+        data, name = path.read_bytes(), path.name
+    else:
+        # The whole file, even if it was already read (for example by
+        # client.split.create); its position is restored afterwards.
+        position = file.tell() if file.seekable() else None
+        try:
+            if position is not None:
+                file.seek(0)
+            read = file.read()
+        finally:
+            if position is not None:
+                file.seek(position)
+        if not isinstance(read, bytes | bytearray):
+            raise TypeError("crop_segment expects a path, bytes or a binary file")
+        attr = getattr(file, "name", None)
+        data, name = bytes(read), attr if isinstance(attr, str) else None
+    if not data:
+        raise ValueError("The file is empty: crop the same file that was split")
+    return data, name
 
 
 def _content_type(data: bytes, name: str | None, explicit: str | None) -> str:
@@ -342,15 +359,18 @@ def _render_pdf_pages(data: bytes, pages: list[int], dpi: int) -> dict[int, Imag
     except ImportError as error:
         raise _missing(error) from error
     _require_pillow()
-    pdf = pdfium.PdfDocument(data)
-    try:
-        _check_pages(pages, len(pdf))
-        return {
-            page: pdf[page - 1].render(scale=dpi / 72).to_pil().convert("RGB")
-            for page in pages
-        }
-    finally:
-        pdf.close()
+    with _PDFIUM_LOCK:
+        pdf = pdfium.PdfDocument(data)
+        try:
+            # Before loading pages: without it, filled form fields render empty.
+            pdf.init_forms()
+            _check_pages(pages, len(pdf))
+            return {
+                page: _to_rgb(pdf[page - 1].render(scale=dpi / 72).to_pil())
+                for page in pages
+            }
+        finally:
+            pdf.close()
 
 
 def _decode_image(data: bytes) -> Image:
@@ -361,7 +381,26 @@ def _decode_image(data: bytes) -> Image:
 
     with PILImage.open(io.BytesIO(data)) as image:
         oriented = ImageOps.exif_transpose(image)
-        return (oriented or image).convert("RGB")
+        return _to_rgb(oriented or image)
+
+
+def _to_rgb(image: Image) -> Image:
+    """RGB for cropping and saving: transparency over white, 16-bit rescaled.
+
+    A plain ``convert("RGB")`` would turn transparent pixels black and clip
+    16-bit grayscale to white.
+    """
+    from PIL import Image as PILImage
+
+    if image.mode in ("I", "I;16", "I;16B", "I;16L", "I;16N"):
+        # 16-bit samples (0-65535) to 8 bits.
+        image = image.convert("I").point(lambda value: value * (1 / 256)).convert("L")
+    if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
+        rgba = image.convert("RGBA")
+        background = PILImage.new("RGB", rgba.size, (255, 255, 255))
+        background.paste(rgba, mask=rgba.getchannel("A"))
+        return background
+    return image.convert("RGB")
 
 
 def _require_pillow() -> None:
