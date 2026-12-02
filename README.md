@@ -314,10 +314,12 @@ is asynchronous only and does not extract data.
 split = client.split.create(
     file=Path("bundle.pdf"),
     document_type_code_options=["factura", "boleta"],  # 1 to 20, without "otro"
-    document_metadata={"batch": "2026-12-01"},  # optional, up to 64 KB, echoed back
+    # Optional, up to 64 KB, echoed back. With file=, values must be flat
+    # (str, int, float, bool or None); nested values need url= or file_base64=.
+    document_metadata={"batch": "2026-12-01"},
 )
 
-result = split.wait()  # returns on SUCCESS and on FAILED; waits up to 900 s by default
+result = split.wait()  # returns on SUCCESS and on FAILED; waits up to 1800 s by default
 if result.is_success():
     for segment in result.segments or []:
         print(segment.index, segment.document_type.code, segment.pages.start,
@@ -330,9 +332,12 @@ status = client.split.get_status(split_id)
 final = client.split.wait(split_id, poll_interval=2)
 ```
 
-`wait()` waits up to **900 seconds** by default (`timeout=` to change it), longer
-than for conversions: a split of 100 pages runs its calls one after another and
-can take several minutes. `pages` are 1-based and inclusive, and two consecutive segments can share their
+`wait()` waits up to **1800 seconds** by default (`timeout=` to change it), much
+longer than for conversions: a split of 100 pages runs its calls one after
+another and can take over 25 minutes. **A timeout does not cancel the split**: it
+keeps running on the server. Resume with `client.split.wait(split_id)`; never call
+`create()` again for the same file, which starts (and bills) a second split.
+`pages` are 1-based and inclusive, and two consecutive segments can share their
 border page. Each region is `{page, box: {x0, y0, x1, y1}}`, with coordinates
 from 0 to 1 on the page as displayed, without margin; `regions` is `None` when no
 location is known. See the [split guide](https://docs.docutray.com/docs/guides/split).

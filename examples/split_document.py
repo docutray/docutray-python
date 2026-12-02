@@ -38,6 +38,7 @@ client = docutray.Client(api_key=api_key)
 
 
 def main(path: Path, codes: list[str]) -> None:
+    """Split the file and print its segments (bills the file's pages)."""
     split = client.split.create(
         file=path,
         document_type_code_options=codes,
@@ -45,11 +46,24 @@ def main(path: Path, codes: list[str]) -> None:
     )
     print(f"Split {split.split_id} enqueued")
 
+    # A timeout does not cancel the split: resume with client.split.wait(split_id).
     result = split.wait(on_status=lambda s: print(f"Status: {s.status}"))
     if result.is_failed():
         print(f"Split failed: {result.error}")
         sys.exit(1)
 
+    for segment in result.segments or []:
+        print(
+            f"Pages {segment.pages.start}-{segment.pages.end}: "
+            f"{segment.document_type.code} ({segment.document_type.confidence_level})"
+        )
+
+    # Uncomment to crop and convert every segment (each conversion bills its pages):
+    # crop_and_convert(path, result)
+
+
+def crop_and_convert(path: Path, result: docutray.SplitStatus) -> None:
+    """Crop every segment that is not otro and start its conversion."""
     for segment in result.segments or []:
         code = segment.document_type.code
         pages = f"{segment.pages.start}-{segment.pages.end}"

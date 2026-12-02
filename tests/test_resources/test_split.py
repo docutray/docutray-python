@@ -293,7 +293,7 @@ def test_webhook_payload() -> None:
     assert payload.segments is not None and payload.segments[0].index == 0
 
 
-def test_wait_defaults_to_900_seconds(
+def test_wait_defaults_to_1800_seconds(
     client: Client, mock_api: respx.MockRouter, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import docutray._polling as polling
@@ -310,4 +310,41 @@ def test_wait_defaults_to_900_seconds(
         return_value=httpx.Response(200, json=SUCCESS)
     )
     client.split.wait("split-1")
-    assert seen["timeout"] == 900.0
+    assert seen["timeout"] == 1800.0
+
+
+def test_candidates_are_deduplicated_before_the_limit(
+    client: Client, mock_api: respx.MockRouter
+) -> None:
+    route = mock_api.post("/api/split-async").mock(
+        return_value=httpx.Response(202, json=ENQUEUED)
+    )
+    codes = [f"t{i}" for i in range(20)] + ["t0", "t1"]
+    client.split.create(
+        url="https://example.com/a.pdf", document_type_code_options=codes
+    )
+    sent = json.loads(route.calls.last.request.content)["document_type_code_options"]
+    assert sent == [f"t{i}" for i in range(20)]
+
+
+def test_nested_metadata_with_a_file_is_rejected_locally(
+    client: Client, mock_api: respx.MockRouter
+) -> None:
+    route = mock_api.post("/api/split-async")
+    with pytest.raises(ValueError, match="nested: batch"):
+        client.split.create(
+            file=b"%PDF-1.4",
+            document_type_code_options=CODES,
+            document_metadata={"batch": {"id": 1}, "ok": "yes"},
+        )
+    assert not route.called
+
+
+def test_wait_with_zero_timeout_is_not_the_default(
+    client: Client, mock_api: respx.MockRouter
+) -> None:
+    mock_api.get("/api/split-async/status/split-1").mock(
+        return_value=httpx.Response(200, json=PROCESSING)
+    )
+    with pytest.raises(APITimeoutError):
+        client.split.wait("split-1", poll_interval=0, timeout=0)

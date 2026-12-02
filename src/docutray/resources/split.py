@@ -26,8 +26,13 @@ def _status_path(split_id: str) -> str:
     return f"{SPLIT_PATH}/status/{quote(split_id, safe='')}"
 
 
-def _check_candidates(codes: list[str]) -> None:
-    """Reject candidates the API would reject, before uploading anything."""
+def _check_candidates(codes: list[str]) -> list[str]:
+    """The candidates without repeats, in order; rejects what the API would reject.
+
+    The API counts distinct codes, so repeats are removed before the 20 limit
+    (and the deduplicated list is what gets sent).
+    """
+    codes = list(dict.fromkeys(codes))
     if not codes:
         raise ValueError(
             "Must provide document_type_code_options with at least one "
@@ -42,6 +47,22 @@ def _check_candidates(codes: list[str]) -> None:
         raise ValueError(
             "'otro' is implicit: do not include it in document_type_code_options"
         )
+    return codes
+
+
+def _check_flat_metadata(metadata: dict[str, Any]) -> None:
+    """With a file upload (multipart) the API accepts only primitive values."""
+    nested = [
+        key
+        for key, value in metadata.items()
+        if value is not None and not isinstance(value, str | int | float | bool)
+    ]
+    if nested:
+        raise ValueError(
+            "With file=, document_metadata values must be strings, numbers, "
+            f"booleans or None (nested: {', '.join(nested)}). Send nested "
+            "metadata with url= or file_base64=."
+        )
 
 
 def _create_request(
@@ -54,8 +75,10 @@ def _create_request(
     document_metadata: dict[str, Any] | None,
 ) -> dict[str, Any]:
     """Keyword arguments for ``_request("POST", SPLIT_PATH, ...)``."""
-    _check_candidates(document_type_code_options)
+    document_type_code_options = _check_candidates(document_type_code_options)
     if file is not None:
+        if document_metadata:
+            _check_flat_metadata(document_metadata)
         upload = prepare_file_upload(file, content_type=content_type)
         data: dict[str, Any] = {
             "image_content_type": upload.content_type,
@@ -123,6 +146,9 @@ class Split:
                 without ``otro`` (it is always a candidate).
             document_metadata: JSON object returned as-is in the status and the
                 ``SPLIT_*`` webhooks, up to 64 KB. The key ``_split`` is reserved.
+                With ``file=`` (multipart) its values must be strings, numbers,
+                booleans or ``None``; nested values need ``url=`` or
+                ``file_base64=``.
 
         Returns:
             The queued split (``status == "ENQUEUED"``); call ``wait()`` on it.
@@ -167,8 +193,10 @@ class Split:
         Useful when only the ``split_id`` is at hand (for example in a webhook
         handler). A failed split is returned, not raised.
 
-        ``timeout`` defaults to 900 seconds (15 minutes), longer than for
-        conversions: a split of 100 pages can take several minutes.
+        ``timeout`` defaults to 1800 seconds (30 minutes), longer than for
+        conversions: a split of 100 pages can take over 25 minutes. A timeout
+        does not cancel the split: call ``wait(split_id)`` again to resume,
+        never ``create()`` again (that starts and bills a second split).
 
         Raises:
             APITimeoutError: If the split doesn't finish within timeout.
