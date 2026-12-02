@@ -18,18 +18,33 @@ Example:
     >>>
     >>> client = Client()
     >>> path = Path("bundle.pdf")
-    >>> result = client.split.create(
+    >>> split = client.split.create(
     ...     file=path, document_type_code_options=["factura", "boleta"]
-    ... ).wait()
+    ... )
+    >>> # Keep split.split_id: after a timeout, resume with
+    >>> # client.split.wait(split.split_id), never with a second create().
+    >>> result = split.wait()
+    >>> if result.is_failed():
+    ...     raise RuntimeError(f"Split failed: {result.error}")
+    >>> conversions = []
     >>> for segment in result.segments or []:
     ...     if segment.document_type.code == "otro":
     ...         continue
     ...     crop = crop_segment(path, segment)
-    ...     client.convert.run_async(
-    ...         file=crop.as_file(),  # bytes named segment-<index>-<code>.<ext>
-    ...         content_type=crop.content_type,
-    ...         document_type_code=segment.document_type.code,
+    ...     conversions.append(
+    ...         client.convert.run_async(
+    ...             file=crop.as_file(),  # bytes named segment-<index>-<code>.<ext>
+    ...             content_type=crop.content_type,
+    ...             document_type_code=segment.document_type.code,
+    ...             document_metadata={
+    ...                 "split_id": result.split_id,
+    ...                 "segment_index": segment.index,
+    ...             },
+    ...         )
     ...     )
+    >>> for conversion in conversions:
+    ...     final = conversion.wait()
+    ...     print(final.status, final.data)
 """
 
 from __future__ import annotations

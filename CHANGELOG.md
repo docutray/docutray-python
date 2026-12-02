@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- API reference (`scripts/gen_api_ref.py`): field and constant descriptions keep their whole first paragraph (they were cut at the first line); signatures show the `*` and `/` markers and the `async` prefix; type aliases such as `SplitStatusType` and `SplitConfidenceLevel`, and the public methods of models (`wait()`, `wait_async()`, `is_success()`, ...), are documented.
+- `docutray.split` docstring example: checks `is_failed()`, keeps the split to resume after a timeout, and keeps each `run_async()` status to wait for it.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added
