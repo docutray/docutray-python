@@ -219,6 +219,7 @@ API resource classes:
 
 - [Convert](resources/convert.md) - Document conversion
 - [Identify](resources/identify.md) - Document identification
+- [Split](resources/split.md) - Split a file into typed segments
 - [DocumentTypes](resources/document_types.md) - Document type catalog
 - [Steps](resources/steps.md) - Step execution
 - [KnowledgeBases](resources/knowledge_bases.md) - Knowledge base operations
@@ -229,6 +230,7 @@ Response and model types:
 
 - [Convert Types](types/convert.md)
 - [Identify Types](types/identify.md)
+- [Split Types](types/split.md)
 - [Document Type Types](types/document_type.md)
 - [Step Types](types/step.md)
 - [Knowledge Base Types](types/knowledge_base.md)
@@ -393,6 +395,7 @@ def main() -> None:
     resources = {
         "convert": "Convert",
         "identify": "Identify",
+        "split": "Split",
         "document_types": "Document Types",
         "steps": "Steps",
         "knowledge_bases": "Knowledge Bases",
@@ -415,6 +418,7 @@ def main() -> None:
     types_modules = {
         "convert": "Convert",
         "identify": "Identify",
+        "split": "Split",
         "document_type": "Document Type",
         "step": "Step",
         "knowledge_base": "Knowledge Base",
