@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -273,6 +274,32 @@ class TestMissingDependencies:
                     1, 1, [{"page": 1, "box": {"x0": 0, "y0": 0, "x1": 0.5, "y1": 0.5}}]
                 ),
             )
+
+    def test_aes_pdf_without_cryptography_says_what_to_install(self) -> None:
+        # pypdf picks its AES provider when it is imported: block cryptography
+        # (and pycryptodome) in a fresh interpreter, as in an install of pypdf
+        # without the extra.
+        script = (
+            "import sys\n"
+            "sys.modules['cryptography'] = None\n"
+            "sys.modules['Crypto'] = None\n"
+            "from docutray.split import crop_segment\n"
+            "segment = {'index': 0, 'document_type': {'code': 'f', 'name': 'f',"
+            " 'confidence_level': 'high'}, 'pages': {'start': 1, 'end': 1},"
+            " 'regions': None, 'flags': {'multiple_documents_on_page': False}}\n"
+            "try:\n"
+            "    crop_segment(sys.argv[1], segment)\n"
+            "except ImportError as error:\n"
+            "    print(type(error.__cause__).__name__, error)\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", script, str(FIXTURES / "aes128-owner.pdf")],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert result.stdout.startswith("DependencyError ")
+        assert 'pip install "docutray[split]"' in result.stdout
 
     def test_whole_image_needs_nothing(self, monkeypatch: pytest.MonkeyPatch) -> None:
         png = two_color_png()

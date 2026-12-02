@@ -242,7 +242,7 @@ def crop_segment(
     return result(output.getvalue(), "application/pdf", "rendered")
 
 
-def _missing(error: ImportError) -> ImportError:
+def _missing(error: Exception) -> ImportError:
     missing = ImportError(
         "docutray.split needs the optional 'split' extra (pypdf, pypdfium2, Pillow "
         f"and cryptography) to crop segments: {INSTALL_HINT}"
@@ -312,22 +312,26 @@ def _copy_pdf_pages(data: bytes, pages: list[int]) -> bytes:
     """A new, unencrypted PDF with these pages, copied without rendering."""
     try:
         from pypdf import PdfReader, PdfWriter
+        from pypdf.errors import DependencyError
     except ImportError as error:
         raise _missing(error) from error
+    # Without cryptography (pypdf installed without the extra), an AES PDF
+    # fails with pypdf's DependencyError while decrypting or copying: it is
+    # the same missing extra.
     try:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
             # Only an owner password (which Docutray accepts): the empty user
             # password opens it. pypdf needs cryptography for AES.
             reader.decrypt("")
-    except ImportError as error:  # cryptography missing for an AES PDF
+        _check_pages(pages, len(reader.pages))
+        writer = PdfWriter()
+        for page in pages:
+            writer.add_page(reader.pages[page - 1])
+        output = io.BytesIO()
+        writer.write(output)
+    except (ImportError, DependencyError) as error:
         raise _missing(error) from error
-    _check_pages(pages, len(reader.pages))
-    writer = PdfWriter()
-    for page in pages:
-        writer.add_page(reader.pages[page - 1])
-    output = io.BytesIO()
-    writer.write(output)
     return output.getvalue()
 
 
