@@ -174,7 +174,8 @@ class SplitStatus(BaseModel):
 
         Args:
             poll_interval: Seconds between status checks. Defaults to 2.0.
-            timeout: Maximum seconds to wait. Defaults to 300.0 (5 minutes).
+            timeout: Maximum seconds to wait. Defaults to 900.0 (15 minutes):
+                a split of 100 pages can take several minutes.
             on_status: Optional callback invoked with each status update.
 
         Returns:
@@ -185,13 +186,13 @@ class SplitStatus(BaseModel):
             APITimeoutError: If the split doesn't finish within timeout.
             ValueError: If this status wasn't created by the split resource.
         """
-        from .._constants import DEFAULT_POLL_INTERVAL, DEFAULT_POLL_TIMEOUT
+        from .._constants import DEFAULT_POLL_INTERVAL, DEFAULT_SPLIT_POLL_TIMEOUT
         from .._polling import wait_for_completion
 
         return wait_for_completion(
             self,
             poll_interval=poll_interval or DEFAULT_POLL_INTERVAL,
-            timeout=timeout or DEFAULT_POLL_TIMEOUT,
+            timeout=timeout or DEFAULT_SPLIT_POLL_TIMEOUT,
             on_status=on_status,
         )
 
@@ -208,7 +209,8 @@ class SplitStatus(BaseModel):
 
         Args:
             poll_interval: Seconds between status checks. Defaults to 2.0.
-            timeout: Maximum seconds to wait. Defaults to 300.0 (5 minutes).
+            timeout: Maximum seconds to wait. Defaults to 900.0 (15 minutes):
+                a split of 100 pages can take several minutes.
             on_status: Optional callback (sync or async) invoked with each update.
 
         Returns:
@@ -217,12 +219,12 @@ class SplitStatus(BaseModel):
         Raises:
             APITimeoutError: If the split doesn't finish within timeout.
         """
-        from .._constants import DEFAULT_POLL_INTERVAL, DEFAULT_POLL_TIMEOUT
+        from .._constants import DEFAULT_POLL_INTERVAL, DEFAULT_SPLIT_POLL_TIMEOUT
         from .._polling import wait_for_completion_async
 
         return await wait_for_completion_async(
             self,
             poll_interval=poll_interval or DEFAULT_POLL_INTERVAL,
-            timeout=timeout or DEFAULT_POLL_TIMEOUT,
+            timeout=timeout or DEFAULT_SPLIT_POLL_TIMEOUT,
             on_status=on_status,
         )

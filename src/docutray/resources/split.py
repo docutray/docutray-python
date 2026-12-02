@@ -167,6 +167,9 @@ class Split:
         Useful when only the ``split_id`` is at hand (for example in a webhook
         handler). A failed split is returned, not raised.
 
+        ``timeout`` defaults to 900 seconds (15 minutes), longer than for
+        conversions: a split of 100 pages can take several minutes.
+
         Raises:
             APITimeoutError: If the split doesn't finish within timeout.
         """

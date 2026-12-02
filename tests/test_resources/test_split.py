@@ -291,3 +291,23 @@ def test_webhook_payload() -> None:
     )
     assert payload.original_filename == "bundle.pdf"
     assert payload.segments is not None and payload.segments[0].index == 0
+
+
+def test_wait_defaults_to_900_seconds(
+    client: Client, mock_api: respx.MockRouter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import docutray._polling as polling
+
+    seen: dict[str, float] = {}
+    original = polling.wait_for_completion
+
+    def spy(status: SplitStatus, **kwargs: float) -> SplitStatus:
+        seen["timeout"] = kwargs["timeout"]
+        return original(status, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(polling, "wait_for_completion", spy)
+    mock_api.get("/api/split-async/status/split-1").mock(
+        return_value=httpx.Response(200, json=SUCCESS)
+    )
+    client.split.wait("split-1")
+    assert seen["timeout"] == 900.0

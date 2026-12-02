@@ -83,3 +83,6 @@ DEFAULT_RETRY_CONFIG = RetryConfig()
 # Async Polling Configuration
 DEFAULT_POLL_INTERVAL = 2.0  # seconds between status checks
 DEFAULT_POLL_TIMEOUT = 300.0  # 5 minutes total timeout
+# A split of 100 pages runs its 20-page calls one after another (up to ~115 s
+# each), so it gets a longer default wait than conversions.
+DEFAULT_SPLIT_POLL_TIMEOUT = 900.0  # 15 minutes

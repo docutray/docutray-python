@@ -12,7 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `client.split` (sync and async): split a file with several documents into typed segments ([docutray/docutray#1364](https://github.com/docutray/docutray/issues/1364)). `create()` starts a split (`POST /api/split-async`, by file, URL or base64, with 1 to 20 candidate codes and optional `document_metadata`) and returns a `SplitStatus` with `wait()` / `wait_async()`; `get_status()` and `wait(split_id)` read and poll a split until `SUCCESS` or `FAILED`. Candidates are checked before sending (empty, more than 20, or `otro`). `with_raw_response` included.
 - Models `SplitStatus`, `SplitSegment`, `SplitRegion`, `SplitBox`, `SplitPages`, `SplitSegmentDocumentType`, `SplitSegmentFlags`; `SplitWebhookPayload` and the `SPLIT_STARTED`, `SPLIT_COMPLETED` and `SPLIT_FAILED` webhook event types.
 - `docutray.split`: `crop_segment(file, segment)` returns the segment as its own file (PDF pages copied without rendering, or regions cropped with a 2 % margin as PNG or PDF), plus `expand_box()` and `segment_pieces()`. Needs the new `split` extra (`pip install "docutray[split]"`: pypdf, pypdfium2, Pillow, cryptography); the core SDK dependencies are unchanged.
-- `examples/split_document.py`: split, crop and convert each segment.
+- `examples/split_document.py`: split, crop and convert each segment. `split.wait()` waits up to 900 seconds by default (conversions keep 300).
+
+### Known issues
+
+- Preexisting, not changed by split: `bytes` passed as `file` without `content_type` are uploaded as `application/pdf`, whatever they hold. Pass `content_type` for images given as bytes (or a `Path`, whose extension is used).
 
 ## [0.3.0] - 2026-10-29
 
