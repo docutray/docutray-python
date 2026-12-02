@@ -38,20 +38,64 @@ def format_signature(obj: griffe.Function | griffe.Class) -> str:
     if isinstance(obj, griffe.Class):
         return f"class {obj.name}"
 
-    params = []
+    kinds = griffe.ParameterKind
+    params: list[str] = []
+    keyword_marker_needed = True
+    previous_kind = None
     for param in obj.parameters:
-        param_str = param.name
+        kind = param.kind
+        # `/` closes the positional-only parameters.
+        if previous_kind == kinds.positional_only and kind != kinds.positional_only:
+            params.append("/")
+        # A bare `*` opens keyword-only parameters, unless `*args` already did.
+        if kind == kinds.var_positional:
+            keyword_marker_needed = False
+        if kind == kinds.keyword_only and keyword_marker_needed:
+            params.append("*")
+            keyword_marker_needed = False
+        prefix = "*" if kind == kinds.var_positional else "**" if kind == kinds.var_keyword else ""
+        param_str = f"{prefix}{param.name}"
         if param.annotation:
             param_str += f": {param.annotation}"
-        if param.default is not None and str(param.default) != "":
+        # griffe reports `()` / `{}` as the "default" of *args / **kwargs: not Python.
+        variadic = kind in (kinds.var_positional, kinds.var_keyword)
+        if not variadic and param.default is not None and str(param.default) != "":
             param_str += f" = {param.default}"
         params.append(param_str)
+        previous_kind = kind
+    if previous_kind == kinds.positional_only:
+        params.append("/")
 
     returns = ""
     if obj.returns:
         returns = f" -> {obj.returns}"
 
-    return f"def {obj.name}({', '.join(params)}){returns}"
+    keyword = "async def" if "async" in obj.labels else "def"
+    return f"{keyword} {obj.name}({', '.join(params)}){returns}"
+
+
+def first_paragraph(docstring: griffe.Docstring | None) -> str:
+    """The first paragraph of a docstring, joined on one line (not only its first line)."""
+    if not docstring:
+        return ""
+    paragraph = docstring.value.strip().split("\n\n", 1)[0]
+    return " ".join(line.strip() for line in paragraph.splitlines())
+
+
+def format_type_aliases(module: griffe.Module) -> list[str]:
+    """Public module-level type aliases (e.g. ``Literal[...]`` unions) of a module."""
+    lines: list[str] = []
+    for name, member in module.members.items():
+        if member.is_alias or not isinstance(member, griffe.Attribute) or not is_public(name):
+            continue
+        value = str(member.value) if member.value is not None else ""
+        if not (value.startswith(("Literal[", "Union[")) or "TypeAlias" in str(member.annotation)):
+            continue
+        lines.append(f"### `{name}`\n")
+        lines.append(f"```python\n{name} = {value}\n```\n")
+        if member.docstring:
+            lines.append(f"{first_paragraph(member.docstring)}\n")
+    return lines
 
 
 def extract_docstring_sections(docstring: str | None) -> dict[str, str]:
@@ -330,6 +374,9 @@ def generate_types_doc(module: griffe.Module, type_name: str) -> str:
     if module.docstring:
         lines.append(f"{module.docstring.value}\n")
 
+    # Type aliases (Literal unions) defined in the module
+    lines.extend(format_type_aliases(module))
+
     # Document public classes (Pydantic models)
     for name, member in sorted(module.members.items()):
         if isinstance(member, griffe.Class) and is_public(name):
@@ -349,8 +396,19 @@ def generate_types_doc(module: griffe.Module, type_name: str) -> str:
                     annotation = field.annotation if field.annotation else "Any"
                     desc = ""
                     if field.docstring:
-                        desc = f" - {field.docstring.value.splitlines()[0]}"
+                        desc = f" - {first_paragraph(field.docstring)}"
                     lines.append(f"- `{field_name}`: `{annotation}`{desc}\n")
+
+            # Public methods of the model (wait(), is_success(), ...)
+            methods = [
+                method
+                for method_name, method in member.members.items()
+                if isinstance(method, griffe.Function) and is_public(method_name)
+            ]
+            if methods:
+                lines.append("**Methods:**\n")
+                for method in sorted(methods, key=lambda m: m.name):
+                    lines.append(format_method_doc(method))
 
     return "\n".join(lines)
 
@@ -378,7 +436,7 @@ def generate_helpers_doc(module: griffe.Module, title: str) -> str:
         lines.append("### Constants\n")
         for const in constants:
             value = f" = {const.value}" if const.value is not None else ""
-            desc = f" - {const.docstring.value.splitlines()[0]}" if const.docstring else ""
+            desc = f" - {first_paragraph(const.docstring)}" if const.docstring else ""
             lines.append(f"- `{const.name}{value}`{desc}\n")
 
     functions = [m for m in members if isinstance(m, griffe.Function)]
@@ -398,7 +456,7 @@ def generate_helpers_doc(module: griffe.Module, title: str) -> str:
             lines.append("**Fields:**\n")
             for name, field in fields:
                 annotation = field.annotation if field.annotation else "Any"
-                desc = f" - {field.docstring.value.splitlines()[0]}" if field.docstring else ""
+                desc = f" - {first_paragraph(field.docstring)}" if field.docstring else ""
                 lines.append(f"- `{name}`: `{annotation}`{desc}\n")
 
     return "\n".join(lines)
