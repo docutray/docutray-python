@@ -57,7 +57,9 @@ def format_signature(obj: griffe.Function | griffe.Class) -> str:
         param_str = f"{prefix}{param.name}"
         if param.annotation:
             param_str += f": {param.annotation}"
-        if param.default is not None and str(param.default) != "":
+        # griffe reports `()` / `{}` as the "default" of *args / **kwargs: not Python.
+        variadic = kind in (kinds.var_positional, kinds.var_keyword)
+        if not variadic and param.default is not None and str(param.default) != "":
             param_str += f" = {param.default}"
         params.append(param_str)
         previous_kind = kind
