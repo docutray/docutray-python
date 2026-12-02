@@ -15,9 +15,16 @@ if TYPE_CHECKING:
 
     from .types.convert import ConversionStatus
     from .types.identify import IdentificationStatus
+    from .types.split import SplitStatus
     from .types.step import StepExecutionStatus
 
-T = TypeVar("T", "ConversionStatus", "IdentificationStatus", "StepExecutionStatus")
+T = TypeVar(
+    "T",
+    "ConversionStatus",
+    "IdentificationStatus",
+    "StepExecutionStatus",
+    "SplitStatus",
+)
 
 
 def wait_for_completion(
@@ -52,6 +59,7 @@ def wait_for_completion(
     """
     from .types.convert import ConversionStatus
     from .types.identify import IdentificationStatus
+    from .types.split import SplitStatus
     from .types.step import StepExecutionStatus
 
     resource = getattr(status, "_resource", None)
@@ -86,6 +94,11 @@ def wait_for_completion(
                     f"Step execution {current_status.execution_id} did not complete "
                     f"within {timeout} seconds"
                 )
+            elif isinstance(current_status, SplitStatus):
+                raise APITimeoutError(
+                    f"Split {current_status.split_id} did not complete "
+                    f"within {timeout} seconds"
+                )
             else:
                 raise APITimeoutError(
                     f"Operation did not complete within {timeout} seconds"
@@ -101,6 +114,8 @@ def wait_for_completion(
             current_status = resource.get_status(current_status.identification_id)
         elif isinstance(current_status, StepExecutionStatus):
             current_status = resource.get_status(current_status.execution_id)
+        elif isinstance(current_status, SplitStatus):
+            current_status = resource.get_status(current_status.split_id)
 
         # Invoke callback after each poll
         if on_status is not None:
@@ -139,6 +154,7 @@ async def wait_for_completion_async(
     """
     from .types.convert import ConversionStatus
     from .types.identify import IdentificationStatus
+    from .types.split import SplitStatus
     from .types.step import StepExecutionStatus
 
     resource = getattr(status, "_resource", None)
@@ -180,6 +196,11 @@ async def wait_for_completion_async(
                     f"Step execution {current_status.execution_id} did not complete "
                     f"within {timeout} seconds"
                 )
+            elif isinstance(current_status, SplitStatus):
+                raise APITimeoutError(
+                    f"Split {current_status.split_id} did not complete "
+                    f"within {timeout} seconds"
+                )
             else:
                 raise APITimeoutError(
                     f"Operation did not complete within {timeout} seconds"
@@ -195,6 +216,8 @@ async def wait_for_completion_async(
             current_status = await resource.get_status(current_status.identification_id)
         elif isinstance(current_status, StepExecutionStatus):
             current_status = await resource.get_status(current_status.execution_id)
+        elif isinstance(current_status, SplitStatus):
+            current_status = await resource.get_status(current_status.split_id)
 
         # Invoke callback after each poll
         await _call_on_status(current_status)

@@ -60,6 +60,9 @@ from .types import (
     Pagination,
     SearchResult,
     SearchResultItem,
+    SplitSegment,
+    SplitStatus,
+    SplitWebhookPayload,
     StepExecutionStatus,
     SyncResult,
     ValidationIssue,
@@ -103,6 +106,10 @@ __all__ = [
     # Types - Identification
     "IdentificationResult",
     "IdentificationStatus",
+    # Types - Split
+    "SplitSegment",
+    "SplitStatus",
+    "SplitWebhookPayload",
     "DocumentTypeMatch",
     # Types - Document Types
     "ConversionMode",

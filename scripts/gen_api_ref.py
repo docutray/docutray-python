@@ -213,12 +213,17 @@ Error handling classes:
 
 - [Exception Hierarchy](exceptions.md)
 
+### Helpers
+
+- [Split helpers](split.md) - Crop each segment of a split (`docutray.split`, needs `docutray[split]`)
+
 ### Resources
 
 API resource classes:
 
 - [Convert](resources/convert.md) - Document conversion
 - [Identify](resources/identify.md) - Document identification
+- [Split](resources/split.md) - Split a file into typed segments
 - [DocumentTypes](resources/document_types.md) - Document type catalog
 - [Steps](resources/steps.md) - Step execution
 - [KnowledgeBases](resources/knowledge_bases.md) - Knowledge base operations
@@ -229,6 +234,7 @@ Response and model types:
 
 - [Convert Types](types/convert.md)
 - [Identify Types](types/identify.md)
+- [Split Types](types/split.md)
 - [Document Type Types](types/document_type.md)
 - [Step Types](types/step.md)
 - [Knowledge Base Types](types/knowledge_base.md)
@@ -349,6 +355,55 @@ def generate_types_doc(module: griffe.Module, type_name: str) -> str:
     return "\n".join(lines)
 
 
+def generate_helpers_doc(module: griffe.Module, title: str) -> str:
+    """Generate documentation for a helper module: constants, functions, classes.
+
+    Only the names in the module's ``__all__`` are documented, in that order
+    grouped by kind.
+    """
+    lines = [f"# {title}\n"]
+    if module.docstring:
+        sections = extract_docstring_sections(module.docstring.value)
+        if sections["description"]:
+            lines.append(f"{sections['description']}\n")
+        if sections["example"]:
+            lines.append("**Example:**\n")
+            lines.append(f"```python\n{sections['example']}\n```\n")
+
+    exported = [name for name in (module.exports or []) if isinstance(name, str)]
+    members = [module.members[name] for name in exported if name in module.members]
+
+    constants = [m for m in members if isinstance(m, griffe.Attribute)]
+    if constants:
+        lines.append("### Constants\n")
+        for const in constants:
+            value = f" = {const.value}" if const.value is not None else ""
+            desc = f" - {const.docstring.value.splitlines()[0]}" if const.docstring else ""
+            lines.append(f"- `{const.name}{value}`{desc}\n")
+
+    functions = [m for m in members if isinstance(m, griffe.Function)]
+    if functions:
+        lines.append("### Functions\n")
+        for function in functions:
+            lines.append(format_method_doc(function))
+
+    for cls in (m for m in members if isinstance(m, griffe.Class)):
+        lines.append(format_class_doc(cls))
+        fields = [
+            (name, field)
+            for name, field in cls.members.items()
+            if isinstance(field, griffe.Attribute) and is_public(name)
+        ]
+        if fields:
+            lines.append("**Fields:**\n")
+            for name, field in fields:
+                annotation = field.annotation if field.annotation else "Any"
+                desc = f" - {field.docstring.value.splitlines()[0]}" if field.docstring else ""
+                lines.append(f"- `{name}`: `{annotation}`{desc}\n")
+
+    return "\n".join(lines)
+
+
 def main() -> None:
     """Generate API reference documentation."""
     # Ensure we're in the project root
@@ -389,10 +444,20 @@ def main() -> None:
             (docs_path / "exceptions.md").write_text(generate_exceptions_doc(exc_module))
             print("  Generated exceptions.md")
 
+    # Generate the crop helpers of docutray.split
+    if "split" in package.members:
+        split_module = package.members["split"]
+        if isinstance(split_module, griffe.Module):
+            (docs_path / "split.md").write_text(
+                generate_helpers_doc(split_module, "Split helpers")
+            )
+            print("  Generated split.md")
+
     # Generate resource documentation
     resources = {
         "convert": "Convert",
         "identify": "Identify",
+        "split": "Split",
         "document_types": "Document Types",
         "steps": "Steps",
         "knowledge_bases": "Knowledge Bases",
@@ -415,6 +480,7 @@ def main() -> None:
     types_modules = {
         "convert": "Convert",
         "identify": "Identify",
+        "split": "Split",
         "document_type": "Document Type",
         "step": "Step",
         "knowledge_base": "Knowledge Base",

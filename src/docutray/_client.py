@@ -12,6 +12,7 @@ from .resources.convert import AsyncConvert, Convert
 from .resources.document_types import AsyncDocumentTypes, DocumentTypes
 from .resources.identify import AsyncIdentify, Identify
 from .resources.knowledge_bases import AsyncKnowledgeBases, KnowledgeBases
+from .resources.split import AsyncSplit, Split
 from .resources.steps import AsyncSteps, Steps
 
 
@@ -87,6 +88,18 @@ class Client(BaseClient):
             >>> print(f"Type: {result.document_type.name}")
         """
         return Identify(self)
+
+    @cached_property
+    def split(self) -> Split:
+        """Split a file with several documents into typed segments.
+
+        Example:
+            >>> split = client.split.create(
+            ...     file=Path("bundle.pdf"), document_type_code_options=["factura"]
+            ... )
+            >>> result = split.wait()
+        """
+        return Split(self)
 
     @cached_property
     def document_types(self) -> DocumentTypes:
@@ -206,6 +219,18 @@ class AsyncClient(BaseAsyncClient):
             >>> print(f"Type: {result.document_type.name}")
         """
         return AsyncIdentify(self)
+
+    @cached_property
+    def split(self) -> AsyncSplit:
+        """Split a file with several documents into typed segments (async).
+
+        Example:
+            >>> split = await client.split.create(
+            ...     file=Path("bundle.pdf"), document_type_code_options=["factura"]
+            ... )
+            >>> result = await split.wait_async()
+        """
+        return AsyncSplit(self)
 
     @cached_property
     def document_types(self) -> AsyncDocumentTypes:

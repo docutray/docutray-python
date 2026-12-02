@@ -18,6 +18,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from .identify import DocumentTypeMatch
+from .split import SplitSegment
 from .step import StepIdentification, StepValidationSummary
 from .validation import ConversionValidation
 
@@ -31,6 +32,9 @@ WebhookEventType = Literal[
     "STEP_STARTED",
     "STEP_COMPLETED",
     "STEP_FAILED",
+    "SPLIT_STARTED",
+    "SPLIT_COMPLETED",
+    "SPLIT_FAILED",
 ]
 """Webhook event types (value of the ``X-Docutray-Event`` header)."""
 
@@ -131,3 +135,33 @@ class StepWebhookPayload(BaseModel):
 
     error: str | None = None
     """Error message (``STEP_FAILED`` only)."""
+
+
+class SplitWebhookPayload(BaseModel):
+    """Payload of ``SPLIT_*`` webhook events.
+
+    The fields of the split status plus ``original_filename``. A webhook carries
+    the data available when it is delivered: read ``split.get_status()`` when you
+    need the definitive result.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    split_id: str
+    """Unique split ID."""
+
+    status: str
+    """``PROCESSING``, ``SUCCESS`` or ``FAILED``."""
+
+    page_count: int | None = None
+    document_type_code_options: list[str] | None = None
+    document_metadata: dict[str, Any] | None = None
+    request_timestamp: datetime | None = None
+    original_filename: str | None = None
+    response_timestamp: datetime | None = None
+
+    segments: list[SplitSegment] | None = None
+    """Segments (``SPLIT_COMPLETED`` only)."""
+
+    error: str | None = None
+    """Error message (``SPLIT_FAILED`` only)."""
