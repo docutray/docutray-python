@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Models `SplitStatus`, `SplitSegment`, `SplitRegion`, `SplitBox`, `SplitPages`, `SplitSegmentDocumentType`, `SplitSegmentFlags`; `SplitWebhookPayload` and the `SPLIT_STARTED`, `SPLIT_COMPLETED` and `SPLIT_FAILED` webhook event types.
 - `docutray.split`: `crop_segment(file, segment)` returns the segment as its own file (PDF pages copied without rendering, or regions cropped with a 2 % margin as PNG or PDF), plus `expand_box()` and `segment_pieces()`. Needs the new `split` extra (`pip install "docutray[split]"`: pypdf, pypdfium2, Pillow, cryptography); the core SDK dependencies are unchanged.
 - `examples/split_document.py`: split a file; its `crop_and_convert()` helper crops and converts each segment.
-- `split.wait()` waits up to 1800 seconds by default (conversions keep 300): a 100-page split can take over 25 minutes. A timeout does not cancel the split; resume with `client.split.wait(split_id)`.
+- `split.wait()` waits up to 1800 seconds by default (conversions keep 300): a 100-page split can take over 25 minutes. A timeout does not cancel the split; resume with `client.split.wait(split_id)`. `poll_interval` must be greater than 0 (`ValueError`): 0 would poll without pause into the rate limit; `timeout=0` stays valid.
 - Repeated candidate codes are removed before the 20-code limit, and the deduplicated list is sent. With `file=`, nested `document_metadata` values raise `ValueError` locally (the API accepts only primitive values in multipart).
 - `crop_segment` renders filled PDF form fields, composites transparent images over white, rescales 16-bit images, reads binary files from the start and holds a lock around PDFium, which is not thread-safe.
 

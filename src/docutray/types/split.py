@@ -111,6 +111,21 @@ class SplitSegment(BaseModel):
     flags: SplitSegmentFlags
 
 
+def _poll_interval(value: float | None) -> float:
+    """The polling interval: the default when omitted, and never 0 or less.
+
+    A zero interval polls without pause and runs into the rate limit of the
+    status endpoint; ``timeout=0`` stays valid (one status check).
+    """
+    from .._constants import DEFAULT_POLL_INTERVAL
+
+    if value is None:
+        return DEFAULT_POLL_INTERVAL
+    if value <= 0:
+        raise ValueError(f"poll_interval must be greater than 0 seconds, got {value}")
+    return value
+
+
 class SplitStatus(BaseModel):
     """Status of a split.
 
@@ -174,7 +189,8 @@ class SplitStatus(BaseModel):
         """Wait for the split to finish by polling.
 
         Args:
-            poll_interval: Seconds between status checks. Defaults to 2.0.
+            poll_interval: Seconds between status checks. Defaults to 2.0; must
+                be greater than 0 (0 would poll without pause into the rate limit).
             timeout: Maximum seconds to wait. Defaults to 1800.0 (30 minutes):
                 a split of 100 pages can take over 25 minutes. A timeout does
                 not cancel the split: resume with ``client.split.wait(split_id)``,
@@ -189,14 +205,12 @@ class SplitStatus(BaseModel):
             APITimeoutError: If the split doesn't finish within timeout.
             ValueError: If this status wasn't created by the split resource.
         """
-        from .._constants import DEFAULT_POLL_INTERVAL, DEFAULT_SPLIT_POLL_TIMEOUT
+        from .._constants import DEFAULT_SPLIT_POLL_TIMEOUT
         from .._polling import wait_for_completion
 
         return wait_for_completion(
             self,
-            poll_interval=(
-                DEFAULT_POLL_INTERVAL if poll_interval is None else poll_interval
-            ),
+            poll_interval=_poll_interval(poll_interval),
             timeout=DEFAULT_SPLIT_POLL_TIMEOUT if timeout is None else timeout,
             on_status=on_status,
         )
@@ -213,7 +227,8 @@ class SplitStatus(BaseModel):
         """Wait for the split to finish by polling (async version).
 
         Args:
-            poll_interval: Seconds between status checks. Defaults to 2.0.
+            poll_interval: Seconds between status checks. Defaults to 2.0; must
+                be greater than 0 (0 would poll without pause into the rate limit).
             timeout: Maximum seconds to wait. Defaults to 1800.0 (30 minutes):
                 a split of 100 pages can take over 25 minutes. A timeout does
                 not cancel the split: resume with ``client.split.wait(split_id)``,
@@ -226,14 +241,12 @@ class SplitStatus(BaseModel):
         Raises:
             APITimeoutError: If the split doesn't finish within timeout.
         """
-        from .._constants import DEFAULT_POLL_INTERVAL, DEFAULT_SPLIT_POLL_TIMEOUT
+        from .._constants import DEFAULT_SPLIT_POLL_TIMEOUT
         from .._polling import wait_for_completion_async
 
         return await wait_for_completion_async(
             self,
-            poll_interval=(
-                DEFAULT_POLL_INTERVAL if poll_interval is None else poll_interval
-            ),
+            poll_interval=_poll_interval(poll_interval),
             timeout=DEFAULT_SPLIT_POLL_TIMEOUT if timeout is None else timeout,
             on_status=on_status,
         )

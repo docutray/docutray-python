@@ -347,4 +347,15 @@ def test_wait_with_zero_timeout_is_not_the_default(
         return_value=httpx.Response(200, json=PROCESSING)
     )
     with pytest.raises(APITimeoutError):
-        client.split.wait("split-1", poll_interval=0, timeout=0)
+        client.split.wait("split-1", poll_interval=0.001, timeout=0)
+
+
+@pytest.mark.parametrize("interval", [0, -1])
+def test_wait_rejects_a_poll_interval_of_zero_or_less(
+    client: Client, mock_api: respx.MockRouter, interval: float
+) -> None:
+    mock_api.get("/api/split-async/status/split-1").mock(
+        return_value=httpx.Response(200, json=PROCESSING)
+    )
+    with pytest.raises(ValueError, match="poll_interval must be greater than 0"):
+        client.split.wait("split-1", poll_interval=interval)
