@@ -17,11 +17,13 @@ if TYPE_CHECKING:
     from .resources.document_types import AsyncDocumentTypes, DocumentTypes
     from .resources.identify import AsyncIdentify, Identify
     from .resources.knowledge_bases import AsyncKnowledgeBases, KnowledgeBases
+    from .resources.split import AsyncSplit, Split
     from .resources.steps import AsyncSteps, Steps
     from .types.convert import ConversionResult, ConversionStatus
     from .types.document_type import ConversionMode, DocumentType, ValidationResult
     from .types.identify import IdentificationResult, IdentificationStatus
     from .types.knowledge_base import KnowledgeBase, SearchResult, SyncResult
+    from .types.split import SplitStatus
     from .types.step import StepExecutionStatus
 
 T = TypeVar("T")
@@ -1818,3 +1820,113 @@ class AsyncKnowledgeBasesWithRawResponse:
             response,
             lambda r: SyncResult.model_validate(r.json().get("data", r.json())),
         )
+
+
+# ============================================================================
+# Split Resource Raw Response Wrappers
+# ============================================================================
+
+
+def _split_status_parser(
+    split: Split | AsyncSplit,
+) -> Callable[[httpx.Response], SplitStatus]:
+    from .types.split import SplitStatus
+
+    def parse(response: httpx.Response) -> SplitStatus:
+        status = SplitStatus.model_validate(response.json())
+        object.__setattr__(status, "_resource", split)
+        return status
+
+    return parse
+
+
+class SplitWithRawResponse:
+    """Wrapper for Split resource that returns raw HTTP responses."""
+
+    def __init__(self, split: Split) -> None:
+        """Initialize the wrapper.
+
+        Args:
+            split: The Split resource instance.
+        """
+        self._split = split
+
+    def create(
+        self,
+        *,
+        file: Any = None,
+        url: str | None = None,
+        file_base64: str | None = None,
+        content_type: str | None = None,
+        document_type_code_options: list[str],
+        document_metadata: dict[str, Any] | None = None,
+    ) -> RawResponse[SplitStatus]:
+        """Start a split and return the raw HTTP response."""
+        from .resources.split import SPLIT_PATH, _create_request
+
+        response = self._split._client._request(
+            "POST",
+            SPLIT_PATH,
+            **_create_request(
+                file=file,
+                url=url,
+                file_base64=file_base64,
+                content_type=content_type,
+                document_type_code_options=document_type_code_options,
+                document_metadata=document_metadata,
+            ),
+        )
+        return RawResponse(response, _split_status_parser(self._split))
+
+    def get_status(self, split_id: str) -> RawResponse[SplitStatus]:
+        """Get the status of a split and return the raw HTTP response."""
+        from .resources.split import _status_path
+
+        response = self._split._client._request("GET", _status_path(split_id))
+        return RawResponse(response, _split_status_parser(self._split))
+
+
+class AsyncSplitWithRawResponse:
+    """Wrapper for AsyncSplit resource that returns raw HTTP responses."""
+
+    def __init__(self, split: AsyncSplit) -> None:
+        """Initialize the wrapper.
+
+        Args:
+            split: The AsyncSplit resource instance.
+        """
+        self._split = split
+
+    async def create(
+        self,
+        *,
+        file: Any = None,
+        url: str | None = None,
+        file_base64: str | None = None,
+        content_type: str | None = None,
+        document_type_code_options: list[str],
+        document_metadata: dict[str, Any] | None = None,
+    ) -> RawResponse[SplitStatus]:
+        """Start a split and return the raw HTTP response."""
+        from .resources.split import SPLIT_PATH, _create_request
+
+        response = await self._split._client._request(
+            "POST",
+            SPLIT_PATH,
+            **_create_request(
+                file=file,
+                url=url,
+                file_base64=file_base64,
+                content_type=content_type,
+                document_type_code_options=document_type_code_options,
+                document_metadata=document_metadata,
+            ),
+        )
+        return RawResponse(response, _split_status_parser(self._split))
+
+    async def get_status(self, split_id: str) -> RawResponse[SplitStatus]:
+        """Get the status of a split and return the raw HTTP response."""
+        from .resources.split import _status_path
+
+        response = await self._split._client._request("GET", _status_path(split_id))
+        return RawResponse(response, _split_status_parser(self._split))

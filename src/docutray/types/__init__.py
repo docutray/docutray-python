@@ -74,6 +74,19 @@ from .knowledge_base import (
 # Shared types
 from .shared import APIResponse, ErrorDetail, PaginatedResponse, Pagination
 
+# Split types
+from .split import (
+    SplitBox,
+    SplitConfidenceLevel,
+    SplitPages,
+    SplitRegion,
+    SplitSegment,
+    SplitSegmentDocumentType,
+    SplitSegmentFlags,
+    SplitStatus,
+    SplitStatusType,
+)
+
 # Step types
 from .step import (
     StepExecutionStatus,
@@ -97,6 +110,7 @@ from .validation import (
 from .webhook import (
     ConversionWebhookPayload,
     IdentificationWebhookPayload,
+    SplitWebhookPayload,
     StepWebhookPayload,
     WebhookEventType,
 )
@@ -126,7 +140,16 @@ __all__ = [
     # Webhooks
     "ConversionWebhookPayload",
     "IdentificationWebhookPayload",
+    "SplitWebhookPayload",
     "StepWebhookPayload",
+    # Split
+    "SplitBox",
+    "SplitPages",
+    "SplitRegion",
+    "SplitSegment",
+    "SplitSegmentDocumentType",
+    "SplitSegmentFlags",
+    "SplitStatus",
     # Identify
     "DocumentTypeMatch",
     "IdentificationResult",
@@ -152,6 +175,8 @@ __all__ = [
     # ==========================================================================
     "ConversionStatusType",
     "IdentificationStatusType",
+    "SplitConfidenceLevel",
+    "SplitStatusType",
     "StepExecutionStatusType",
     "ValidationSeverity",
     "ValidationSource",
