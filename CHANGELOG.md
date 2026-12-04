@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
 ### Added
 
 - `client.document_types.validate(..., reference_date=...)` (sync, async and `with_raw_response`): the date `today` stands for in DSL rules, as a `date` or a `"YYYY-MM-DD"` string ([docutray/docutray#1389](https://github.com/docutray/docutray/issues/1389), #35). It is sent as the `referenceDate` query parameter, so the body is unchanged; omitted, the API uses the current UTC date. A `datetime` raises `TypeError`; any other string format is rejected by the API with `BadRequestError`.
@@ -162,7 +164,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pre-commit hooks for code quality enforcement
 - Full test coverage for all public APIs
 
-[Unreleased]: https://github.com/docutray/docutray-python/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/docutray/docutray-python/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/docutray/docutray-python/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/docutray/docutray-python/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/docutray/docutray-python/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/docutray/docutray-python/compare/v0.2.1...v0.3.0
