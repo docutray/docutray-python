@@ -437,6 +437,14 @@ class TestValidateReferenceDate:
         assert result.reference_date == date(2024, 9, 30)
         assert result.model_dump(by_alias=True)["referenceDate"] == date(2024, 9, 30)
 
+    def test_validate_data_alias_is_exported(self) -> None:
+        import docutray
+        import docutray.types
+
+        assert docutray.ValidateData is docutray.types.ValidateData
+        assert "ValidateData" in docutray.__all__
+        assert "ValidateData" in docutray.types.__all__
+
     def test_raw_validate_reference_date(
         self, client: Client, mock_api: respx.MockRouter
     ) -> None:

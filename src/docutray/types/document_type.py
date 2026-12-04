@@ -12,6 +12,10 @@ from .validation import ValidationIssue
 ConversionMode = Literal["json", "toon", "multi_prompt"]
 """Conversion mode for document type processing."""
 
+ValidateData = dict[str, Any] | list[Any]
+"""A document to validate: an object, or a list for root-list documents
+(validated with ``field[*]`` rules)."""
+
 
 class DocumentType(BaseModel):
     """A document type definition."""

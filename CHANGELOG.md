@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `client.document_types.validate(..., reference_date=...)` (sync, async and `with_raw_response`): the date `today` stands for in DSL rules, as a `date` or a `"YYYY-MM-DD"` string ([docutray/docutray#1389](https://github.com/docutray/docutray/issues/1389), #35). It is sent as the `referenceDate` query parameter, so the body is unchanged; omitted, the API uses the current UTC date. A `datetime` raises `TypeError`; any other string format is rejected by the API with `BadRequestError`.
 - `ValidationResult.reference_date`: the date the rules used, read from the response's `referenceDate` (`None` for API versions that do not send it).
-- `validate()` accepts a list as `data`, for documents whose root is a list (validated with `field[*]` rules, [docutray/docutray#1406](https://github.com/docutray/docutray/issues/1406)), with and without `dsl_rules`.
+- `validate()` accepts a list as `data`, for documents whose root is a list (validated with `field[*]` rules, [docutray/docutray#1406](https://github.com/docutray/docutray/issues/1406)), with and without `dsl_rules`. The type alias `ValidateData` (`dict[str, Any] | list[Any]`) is exported from `docutray` and `docutray.types`.
+
+### Changed
+
+- `ValidationResult.referenceDate`, until now an untyped extra attribute holding the API's string, is now the typed `reference_date` (`datetime.date`): `result.referenceDate` no longer exists, and `model_dump()` emits `reference_date` (`model_dump(by_alias=True)` emits `referenceDate`).
 
 ## [0.4.1] - 2026-12-02
 

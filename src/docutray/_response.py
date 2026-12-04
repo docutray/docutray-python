@@ -15,17 +15,18 @@ from ._types import NOT_GIVEN, NotGiven
 if TYPE_CHECKING:
     from ._pagination import AsyncPage, Page
     from .resources.convert import AsyncConvert, Convert
-    from .resources.document_types import (
-        AsyncDocumentTypes,
-        DocumentTypes,
-        ValidateData,
-    )
+    from .resources.document_types import AsyncDocumentTypes, DocumentTypes
     from .resources.identify import AsyncIdentify, Identify
     from .resources.knowledge_bases import AsyncKnowledgeBases, KnowledgeBases
     from .resources.split import AsyncSplit, Split
     from .resources.steps import AsyncSteps, Steps
     from .types.convert import ConversionResult, ConversionStatus
-    from .types.document_type import ConversionMode, DocumentType, ValidationResult
+    from .types.document_type import (
+        ConversionMode,
+        DocumentType,
+        ValidateData,
+        ValidationResult,
+    )
     from .types.identify import IdentificationResult, IdentificationStatus
     from .types.knowledge_base import KnowledgeBase, SearchResult, SyncResult
     from .types.split import SplitStatus

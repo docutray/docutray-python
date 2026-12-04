@@ -10,14 +10,16 @@ from urllib.parse import quote
 from .._exceptions import NotFoundError
 from .._pagination import AsyncPage, Page
 from .._types import NOT_GIVEN, NotGiven
-from ..types.document_type import ConversionMode, DocumentType, ValidationResult
+from ..types.document_type import (
+    ConversionMode,
+    DocumentType,
+    ValidateData,
+    ValidationResult,
+)
 from ..types.shared import Pagination
 
 if TYPE_CHECKING:
     from .._base_client import BaseAsyncClient, BaseClient
-
-ValidateData = dict[str, Any] | list[Any]
-"""A document to validate: an object, or a list for root-list documents."""
 
 
 def _create_body(

@@ -1,6 +1,2 @@
-name: validate-reference-date
-status: archived
+schema: spec-driven
 created: 2026-12-04
-archived: 2026-12-04
-issue: 35
-description: referenceDate query parameter and root-list documents in document_types.validate()
