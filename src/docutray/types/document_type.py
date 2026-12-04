@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,6 +11,10 @@ from .validation import ValidationIssue
 
 ConversionMode = Literal["json", "toon", "multi_prompt"]
 """Conversion mode for document type processing."""
+
+ValidateData = dict[str, Any] | list[Any]
+"""A document to validate: an object, or a list for root-list documents
+(validated with ``field[*]`` rules)."""
 
 
 class DocumentType(BaseModel):
@@ -105,7 +109,7 @@ class ValidationResult(BaseModel):
     ``warnings`` keep the summarized ``count``/``messages`` format.
     """
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
 
     valid: bool | None = None
     """Whether the data conforms (warnings do not make it invalid).
@@ -121,6 +125,13 @@ class ValidationResult(BaseModel):
 
     warnings: ValidationWarningInfo
     """Validation warnings summary."""
+
+    reference_date: date | None = Field(default=None, alias="referenceDate")
+    """Date that ``today`` stood for in the DSL rules (UTC calendar day).
+
+    The ``reference_date`` passed to ``validate()``, or the current UTC date
+    without it. ``None`` only for API versions that do not report it.
+    """
 
     def is_valid(self) -> bool:
         """Check if validation passed with no errors.

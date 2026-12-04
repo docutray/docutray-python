@@ -49,6 +49,7 @@ from .convert import (
 from .document_type import (
     ConversionMode,
     DocumentType,
+    ValidateData,
     ValidationErrorInfo,
     ValidationResult,
     ValidationWarningInfo,
@@ -156,6 +157,7 @@ __all__ = [
     "IdentificationStatus",
     # Document Types
     "ConversionMode",
+    "ValidateData",
     "DocumentType",
     "ValidationErrorInfo",
     "ValidationResult",

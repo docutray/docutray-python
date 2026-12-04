@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date, datetime
 
 import httpx
 import pytest
@@ -25,6 +26,7 @@ from docutray.types import (
     StepExecutionStatus,
     StepValidationSummary,
     StepWebhookPayload,
+    ValidationResult,
 )
 
 DSL_RULES = "field.total greaterThan(0)"
@@ -309,6 +311,198 @@ class TestValidate:
 
         assert sent_json(route) == {"data": {"total": -5}, "dslRules": ""}
         assert raw.parse().valid is False
+
+
+class TestValidateReferenceDate:
+    """reference_date (query parameter) and root-list documents in validate()."""
+
+    RESPONSE = {**VALIDATE_RESPONSE, "referenceDate": "2024-09-30"}
+    PATH = "/api/document-types/dt_123/validate"
+
+    def test_reference_date_str_is_query_param(
+        self, client: Client, mock_api: respx.MockRouter
+    ) -> None:
+        route = mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(200, json=self.RESPONSE)
+        )
+
+        result = client.document_types.validate(
+            "dt_123", {"total": -5}, reference_date="2024-09-30"
+        )
+
+        request = route.calls.last.request
+        assert request.url.path == self.PATH
+        assert dict(request.url.params) == {"referenceDate": "2024-09-30"}
+        assert sent_json(route) == {"total": -5}
+        assert result.reference_date == date(2024, 9, 30)
+
+    def test_reference_date_date_is_serialized(
+        self, client: Client, mock_api: respx.MockRouter
+    ) -> None:
+        route = mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(200, json=self.RESPONSE)
+        )
+
+        client.document_types.validate(
+            "dt_123", {"total": -5}, reference_date=date(2024, 9, 3)
+        )
+
+        assert dict(route.calls.last.request.url.params) == {
+            "referenceDate": "2024-09-03"
+        }
+
+    def test_reference_date_with_dry_run_keeps_envelope(
+        self, client: Client, mock_api: respx.MockRouter
+    ) -> None:
+        route = mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(200, json=self.RESPONSE)
+        )
+
+        client.document_types.validate(
+            "dt_123",
+            {"total": -5},
+            dsl_rules=DSL_RULES,
+            reference_date="2024-09-30",
+        )
+
+        assert sent_json(route) == {"data": {"total": -5}, "dslRules": DSL_RULES}
+        assert dict(route.calls.last.request.url.params) == {
+            "referenceDate": "2024-09-30"
+        }
+
+    def test_no_reference_date_sends_no_query(
+        self, client: Client, mock_api: respx.MockRouter
+    ) -> None:
+        route = mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(200, json=VALIDATE_RESPONSE)
+        )
+
+        result = client.document_types.validate("dt_123", {"total": -5})
+
+        assert route.calls.last.request.url.query == b""
+        assert result.reference_date is None
+
+    def test_datetime_is_rejected(
+        self, client: Client, mock_api: respx.MockRouter
+    ) -> None:
+        route = mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(200, json=self.RESPONSE)
+        )
+
+        with pytest.raises(TypeError, match="not a datetime"):
+            client.document_types.validate(
+                "dt_123", {}, reference_date=datetime(2024, 9, 30, 12, 0)
+            )
+
+        assert not route.called
+
+    def test_invalid_reference_date_is_bad_request(
+        self, client: Client, mock_api: respx.MockRouter
+    ) -> None:
+        mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(
+                400, json={"error": "referenceDate must be a valid YYYY-MM-DD date"}
+            )
+        )
+
+        with pytest.raises(BadRequestError) as exc_info:
+            client.document_types.validate("dt_123", {}, reference_date="30/09/2024")
+
+        assert not isinstance(exc_info.value, DSLValidationError)
+
+    def test_root_list_document(
+        self, client: Client, mock_api: respx.MockRouter
+    ) -> None:
+        route = mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(200, json=self.RESPONSE)
+        )
+        rows = [{"total": 1}, {"total": -5}]
+
+        client.document_types.validate("dt_123", rows)
+        assert sent_json(route) == rows
+
+        client.document_types.validate(
+            "dt_123", rows, dsl_rules="field[*].total greaterThan(0)"
+        )
+        assert sent_json(route) == {
+            "data": rows,
+            "dslRules": "field[*].total greaterThan(0)",
+        }
+
+    def test_reference_date_by_field_name(self) -> None:
+        result = ValidationResult(
+            errors={"count": 0}, warnings={"count": 0}, reference_date=date(2024, 9, 30)
+        )
+
+        assert result.reference_date == date(2024, 9, 30)
+        assert result.model_dump(by_alias=True)["referenceDate"] == date(2024, 9, 30)
+
+    def test_validate_data_alias_is_exported(self) -> None:
+        import docutray
+        import docutray.types
+
+        assert docutray.ValidateData is docutray.types.ValidateData
+        assert "ValidateData" in docutray.__all__
+        assert "ValidateData" in docutray.types.__all__
+
+    def test_raw_validate_reference_date(
+        self, client: Client, mock_api: respx.MockRouter
+    ) -> None:
+        route = mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(200, json=self.RESPONSE)
+        )
+
+        raw = client.document_types.with_raw_response.validate(
+            "dt_123", [{"total": -5}], reference_date=date(2024, 9, 30)
+        )
+
+        assert dict(route.calls.last.request.url.params) == {
+            "referenceDate": "2024-09-30"
+        }
+        assert sent_json(route) == [{"total": -5}]
+        assert raw.parse().reference_date == date(2024, 9, 30)
+
+    async def test_async_validate_reference_date(
+        self, async_client: AsyncClient, mock_api: respx.MockRouter
+    ) -> None:
+        route = mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(200, json=self.RESPONSE)
+        )
+
+        result = await async_client.document_types.validate(
+            "dt_123", [{"total": -5}], dsl_rules=None, reference_date="2024-09-30"
+        )
+
+        assert dict(route.calls.last.request.url.params) == {
+            "referenceDate": "2024-09-30"
+        }
+        assert sent_json(route) == {"data": [{"total": -5}], "dslRules": None}
+        assert result.reference_date == date(2024, 9, 30)
+
+    async def test_async_raw_validate_reference_date(
+        self, async_client: AsyncClient, mock_api: respx.MockRouter
+    ) -> None:
+        route = mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(200, json=self.RESPONSE)
+        )
+
+        raw = await async_client.document_types.with_raw_response.validate(
+            "dt_123", {"total": -5}, reference_date=date(2024, 9, 30)
+        )
+
+        assert dict(route.calls.last.request.url.params) == {
+            "referenceDate": "2024-09-30"
+        }
+        assert sent_json(route) == {"total": -5}
+        assert raw.parse().reference_date == date(2024, 9, 30)
+
+    async def test_async_datetime_is_rejected(
+        self, async_client: AsyncClient, mock_api: respx.MockRouter
+    ) -> None:
+        with pytest.raises(TypeError):
+            await async_client.document_types.validate(
+                "dt_123", {}, reference_date=datetime(2024, 9, 30)
+            )
 
 
 class TestDSLValidationError:

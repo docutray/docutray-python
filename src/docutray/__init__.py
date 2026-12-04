@@ -65,6 +65,7 @@ from .types import (
     SplitWebhookPayload,
     StepExecutionStatus,
     SyncResult,
+    ValidateData,
     ValidationIssue,
     ValidationOutcome,
     ValidationResult,
@@ -113,6 +114,7 @@ __all__ = [
     "DocumentTypeMatch",
     # Types - Document Types
     "ConversionMode",
+    "ValidateData",
     "DocumentType",
     "ValidationResult",
     # Types - Validation

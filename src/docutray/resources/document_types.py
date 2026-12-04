@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
@@ -9,7 +10,12 @@ from urllib.parse import quote
 from .._exceptions import NotFoundError
 from .._pagination import AsyncPage, Page
 from .._types import NOT_GIVEN, NotGiven
-from ..types.document_type import ConversionMode, DocumentType, ValidationResult
+from ..types.document_type import (
+    ConversionMode,
+    DocumentType,
+    ValidateData,
+    ValidationResult,
+)
 from ..types.shared import Pagination
 
 if TYPE_CHECKING:
@@ -103,6 +109,30 @@ def _validate_body(data: Any, dsl_rules: str | None | NotGiven) -> Any:
     if isinstance(dsl_rules, NotGiven):
         return data
     return {"data": data, "dslRules": dsl_rules}
+
+
+def _validate_params(reference_date: str | date | None) -> dict[str, str] | None:
+    """Build the query parameters for ``POST /api/document-types/{id}/validate``.
+
+    ``reference_date`` travels as the ``referenceDate`` query parameter, never
+    in the body: a body field would collide with a document that has its own
+    ``referenceDate`` key. A ``date`` is sent as ``YYYY-MM-DD``; a ``str`` is
+    sent as given and the API rejects any other format with ``400``.
+
+    Raises:
+        TypeError: If ``reference_date`` is a ``datetime``, whose calendar day
+            depends on the time zone.
+    """
+    if reference_date is None:
+        return None
+    if isinstance(reference_date, datetime):
+        raise TypeError(
+            "reference_date takes a date or a 'YYYY-MM-DD' string, not a datetime; "
+            "pass the UTC calendar day, e.g. dt.astimezone(timezone.utc).date()"
+        )
+    if isinstance(reference_date, date):
+        return {"referenceDate": reference_date.isoformat()}
+    return {"referenceDate": reference_date}
 
 
 class DocumentTypes:
@@ -251,9 +281,10 @@ class DocumentTypes:
     def validate(
         self,
         type_id: str,
-        data: dict[str, Any],
+        data: ValidateData,
         *,
         dsl_rules: str | None | NotGiven = NOT_GIVEN,
+        reference_date: str | date | None = None,
     ) -> ValidationResult:
         """Validate JSON data against a document type's schema.
 
@@ -262,13 +293,23 @@ class DocumentTypes:
 
         Args:
             type_id: The document type's internal ID (not its ``codeType``) to validate against.
-            data: The JSON data to validate.
+            data: The JSON document to validate: an object, or a list for
+                root-list documents (validated with ``field[*]`` rules).
             dsl_rules: Temporary DSL rules for a dry run. They replace the stored
                 rules for this call only (JSON Schema still runs); ``None`` or
                 ``""`` validates without DSL. Omit to use the stored rules.
+            reference_date: The date ``today`` stands for in the DSL rules, as a
+                ``date`` or a ``"YYYY-MM-DD"`` string (a UTC calendar day). Sent
+                as the ``referenceDate`` query parameter; the body is unchanged.
+                Omit to use the current UTC date. The API rejects any other
+                format with ``BadRequestError``.
 
         Returns:
-            Validation result with errors and warnings.
+            Validation result with errors and warnings. ``reference_date`` holds
+            the date the rules used.
+
+        Raises:
+            TypeError: If ``reference_date`` is a ``datetime``.
 
         Example:
             >>> result = client.document_types.validate(
@@ -280,11 +321,23 @@ class DocumentTypes:
             >>> else:
             ...     for error in result.errors.messages:
             ...         print(f"Error: {error}")
+
+            Pin ``today`` to re-validate a document as of a past date:
+
+            >>> from datetime import date
+            >>> result = client.document_types.validate(
+            ...     "cm0example0000000000000id",
+            ...     {"issue_date": "2024-09-02"},
+            ...     reference_date=date(2024, 9, 30),
+            ... )
+            >>> result.reference_date
+            datetime.date(2024, 9, 30)
         """
         response = self._client._request(
             "POST",
             f"/api/document-types/{quote(type_id, safe='')}/validate",
             json=_validate_body(data, dsl_rules),
+            params=_validate_params(reference_date),
         )
         return ValidationResult.model_validate(response.json())
 
@@ -576,26 +629,38 @@ class AsyncDocumentTypes:
     async def validate(
         self,
         type_id: str,
-        data: dict[str, Any],
+        data: ValidateData,
         *,
         dsl_rules: str | None | NotGiven = NOT_GIVEN,
+        reference_date: str | date | None = None,
     ) -> ValidationResult:
         """Validate JSON data against a document type's schema.
 
         Args:
             type_id: The document type's internal ID (not its ``codeType``) to validate against.
-            data: The JSON data to validate.
+            data: The JSON document to validate: an object, or a list for
+                root-list documents (validated with ``field[*]`` rules).
             dsl_rules: Temporary DSL rules for a dry run. They replace the stored
                 rules for this call only (JSON Schema still runs); ``None`` or
                 ``""`` validates without DSL. Omit to use the stored rules.
+            reference_date: The date ``today`` stands for in the DSL rules, as a
+                ``date`` or a ``"YYYY-MM-DD"`` string (a UTC calendar day). Sent
+                as the ``referenceDate`` query parameter; the body is unchanged.
+                Omit to use the current UTC date. The API rejects any other
+                format with ``BadRequestError``.
 
         Returns:
-            Validation result with errors and warnings.
+            Validation result with errors and warnings. ``reference_date`` holds
+            the date the rules used.
+
+        Raises:
+            TypeError: If ``reference_date`` is a ``datetime``.
         """
         response = await self._client._request(
             "POST",
             f"/api/document-types/{quote(type_id, safe='')}/validate",
             json=_validate_body(data, dsl_rules),
+            params=_validate_params(reference_date),
         )
         return ValidationResult.model_validate(response.json())
 
