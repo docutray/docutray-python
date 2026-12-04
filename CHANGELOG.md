@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `client.document_types.validate(..., reference_date=...)` (sync, async and `with_raw_response`): the date `today` stands for in DSL rules, as a `date` or a `"YYYY-MM-DD"` string ([docutray/docutray#1389](https://github.com/docutray/docutray/issues/1389), #35). It is sent as the `referenceDate` query parameter, so the body is unchanged; omitted, the API uses the current UTC date. A `datetime` raises `TypeError`; any other string format is rejected by the API with `BadRequestError`.
+- `ValidationResult.reference_date`: the date the rules used, read from the response's `referenceDate` (`None` for API versions that do not send it).
+- `validate()` accepts a list as `data`, for documents whose root is a list (validated with `field[*]` rules, [docutray/docutray#1406](https://github.com/docutray/docutray/issues/1406)), with and without `dsl_rules`.
+
 ## [0.4.1] - 2026-12-02
 
 ### Fixed

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 from urllib.parse import quote
 
@@ -14,7 +15,11 @@ from ._types import NOT_GIVEN, NotGiven
 if TYPE_CHECKING:
     from ._pagination import AsyncPage, Page
     from .resources.convert import AsyncConvert, Convert
-    from .resources.document_types import AsyncDocumentTypes, DocumentTypes
+    from .resources.document_types import (
+        AsyncDocumentTypes,
+        DocumentTypes,
+        ValidateData,
+    )
     from .resources.identify import AsyncIdentify, Identify
     from .resources.knowledge_bases import AsyncKnowledgeBases, KnowledgeBases
     from .resources.split import AsyncSplit, Split
@@ -844,29 +849,35 @@ class DocumentTypesWithRawResponse:
     def validate(
         self,
         type_id: str,
-        data: dict[str, Any],
+        data: ValidateData,
         *,
         dsl_rules: str | None | NotGiven = NOT_GIVEN,
+        reference_date: str | date | None = None,
     ) -> RawResponse[ValidationResult]:
         """Validate data against a document type and return the raw HTTP response.
 
         Args:
             type_id: The document type's internal ID (not its ``codeType``).
-            data: The JSON data to validate.
+            data: The JSON document to validate: an object, or a list for
+                root-list documents.
             dsl_rules: Temporary DSL rules for a dry run. They replace the stored
                 rules for this call only (JSON Schema still runs); ``None`` or
                 ``""`` validates without DSL. Omit to use the stored rules.
+            reference_date: The date ``today`` stands for in the DSL rules
+                (``date`` or ``"YYYY-MM-DD"``), sent as the ``referenceDate``
+                query parameter. Omit to use the current UTC date.
 
         Returns:
             RawResponse wrapping the HTTP response.
         """
-        from .resources.document_types import _validate_body
+        from .resources.document_types import _validate_body, _validate_params
         from .types.document_type import ValidationResult
 
         response = self._document_types._client._request(
             "POST",
             f"/api/document-types/{quote(type_id, safe='')}/validate",
             json=_validate_body(data, dsl_rules),
+            params=_validate_params(reference_date),
         )
         return RawResponse(
             response,
@@ -1087,29 +1098,35 @@ class AsyncDocumentTypesWithRawResponse:
     async def validate(
         self,
         type_id: str,
-        data: dict[str, Any],
+        data: ValidateData,
         *,
         dsl_rules: str | None | NotGiven = NOT_GIVEN,
+        reference_date: str | date | None = None,
     ) -> RawResponse[ValidationResult]:
         """Validate data against a document type and return the raw HTTP response.
 
         Args:
             type_id: The document type's internal ID (not its ``codeType``).
-            data: The JSON data to validate.
+            data: The JSON document to validate: an object, or a list for
+                root-list documents.
             dsl_rules: Temporary DSL rules for a dry run. They replace the stored
                 rules for this call only (JSON Schema still runs); ``None`` or
                 ``""`` validates without DSL. Omit to use the stored rules.
+            reference_date: The date ``today`` stands for in the DSL rules
+                (``date`` or ``"YYYY-MM-DD"``), sent as the ``referenceDate``
+                query parameter. Omit to use the current UTC date.
 
         Returns:
             RawResponse wrapping the HTTP response.
         """
-        from .resources.document_types import _validate_body
+        from .resources.document_types import _validate_body, _validate_params
         from .types.document_type import ValidationResult
 
         response = await self._document_types._client._request(
             "POST",
             f"/api/document-types/{quote(type_id, safe='')}/validate",
             json=_validate_body(data, dsl_rules),
+            params=_validate_params(reference_date),
         )
         return RawResponse(
             response,

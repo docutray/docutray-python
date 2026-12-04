@@ -481,6 +481,30 @@ except DSLValidationError as e:
 client.document_types.update(type_id, dsl_rules=None)
 ```
 
+Rules that use `today` (for example `field.issue_date dateBeforeOrEqual today`) compare
+against the current UTC date. Pass `reference_date` (a `date` or a `"YYYY-MM-DD"` string)
+to pin it, for example to re-validate a document as of the day it was issued. It is sent as
+the `referenceDate` query parameter, so the document body is unchanged, and the result
+reports the date the rules used. A `datetime` raises `TypeError`, and any other string
+format is rejected by the API with `BadRequestError`.
+
+```python
+from datetime import date
+
+result = client.document_types.validate(
+    type_id,
+    {"issue_date": "2024-09-02", "total": 1290},
+    reference_date=date(2024, 9, 30),  # or "2024-09-30"
+)
+print(result.reference_date)  # 2024-09-30
+
+# A document whose root is a list is validated with field[*] rules
+rows = [{"total": 1290}, {"total": -5}]
+result = client.document_types.validate(
+    type_id, rows, dsl_rules="field[*].total greaterThan(0)"
+)
+```
+
 ### Steps
 
 Execute predefined document processing workflows.
