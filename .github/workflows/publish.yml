@@ -39,6 +39,22 @@ jobs:
       - name: Build package
         run: uv build
 
+      # docutray.__version__ is read from the installed metadata
+      # (src/docutray/_version.py), so it follows pyproject.toml. Install the
+      # built wheel in a clean environment and check what users will get.
+      - name: Verify installed wheel version
+        if: github.event_name == 'push'
+        env:
+          TAG_VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          WHEEL_VERSION=$(uv run --isolated --no-project --with dist/*.whl \
+            python -c "import docutray; print(docutray.__version__)")
+          if [ "$TAG_VERSION" != "$WHEEL_VERSION" ]; then
+            echo "::error::Tag v$TAG_VERSION doesn't match docutray.__version__ $WHEEL_VERSION from the built wheel"
+            exit 1
+          fi
+          echo "✓ Built wheel reports docutray.__version__ $WHEEL_VERSION"
+
       - name: Store distribution packages
         uses: actions/upload-artifact@v4
         with:
