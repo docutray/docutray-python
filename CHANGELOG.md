@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `docutray.__version__` (and the `User-Agent: docutray-python/<version>` header) is read from the installed package metadata, so `pyproject.toml` is the only place a release sets the version and a wheel can no longer report a different version than it was published as (#38). Imported from a source tree without installed metadata, it reports `0.0.0+unknown`. The publish workflow also installs the built wheel and fails when its `docutray.__version__` differs from the tag.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added

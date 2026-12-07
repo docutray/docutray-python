@@ -115,9 +115,8 @@ DocuTrayError (base)
 ## Versioning and Publishing
 
 ### Version Management
-- Version is defined in two files that must stay in sync:
-  - `pyproject.toml`: `version = "X.Y.Z"`
-  - `src/docutray/_version.py`: `__version__ = "X.Y.Z"`
+- The version is set only in `pyproject.toml` (`version = "X.Y.Z"`).
+- `src/docutray/_version.py` reads `__version__` from the installed package metadata (`importlib.metadata.version("docutray")`), so it follows `pyproject.toml` and is used in the `User-Agent` header. Do not hard-code a version there. Imported from a source tree that was never installed, it reports `0.0.0+unknown`.
 - Follow [Semantic Versioning](https://semver.org/)
 
 ### Release Workflow
@@ -129,12 +128,12 @@ git tag v0.1.0 → build → TestPyPI → PyPI
 
 - **Trigger**: Push a `v*` tag (e.g., `v0.1.0`) or manual `workflow_dispatch`
 - **Sequential flow**: TestPyPI must succeed before PyPI publishes
-- **Version check**: Tag must match `pyproject.toml` version (skipped on manual trigger)
+- **Version check**: Tag must match the `pyproject.toml` version, and the built wheel, installed in a clean environment, must report the same `docutray.__version__` (both skipped on manual trigger)
 - **Authentication**: Trusted Publisher (OIDC) — no API tokens needed
 - **TestPyPI**: Uses `skip-existing: true` for re-runs
 
 ### Release Steps
-1. Update version in `pyproject.toml` and `src/docutray/_version.py`
+1. Update the version in `pyproject.toml` (and run `uv sync` so `uv.lock` records it)
 2. Update `CHANGELOG.md`
 3. Commit: `chore: bump version to X.Y.Z`
 4. Tag: `git tag vX.Y.Z`
