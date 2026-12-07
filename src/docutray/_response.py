@@ -863,7 +863,11 @@ class DocumentTypesWithRawResponse:
                 root-list documents.
             dsl_rules: Temporary DSL rules for a dry run. They replace the stored
                 rules for this call only (JSON Schema still runs); ``None`` or
-                ``""`` validates without DSL. Omit to use the stored rules.
+                ``""`` validates without DSL. Sent with ``?dryRun=true`` and the
+                ``{data, dslRules}`` envelope as the body. Omit to use the stored
+                rules: the request then carries ``?dryRun=false`` and ``data`` is
+                the body as is, so a document whose root keys are exactly
+                ``data`` and ``dslRules`` is validated as a document.
             reference_date: The date ``today`` stands for in the DSL rules
                 (``date`` or ``"YYYY-MM-DD"``), sent as the ``referenceDate``
                 query parameter. Omit to use the current UTC date.
@@ -878,7 +882,7 @@ class DocumentTypesWithRawResponse:
             "POST",
             f"/api/document-types/{quote(type_id, safe='')}/validate",
             json=_validate_body(data, dsl_rules),
-            params=_validate_params(reference_date),
+            params=_validate_params(reference_date, dsl_rules),
         )
         return RawResponse(
             response,
@@ -1112,7 +1116,11 @@ class AsyncDocumentTypesWithRawResponse:
                 root-list documents.
             dsl_rules: Temporary DSL rules for a dry run. They replace the stored
                 rules for this call only (JSON Schema still runs); ``None`` or
-                ``""`` validates without DSL. Omit to use the stored rules.
+                ``""`` validates without DSL. Sent with ``?dryRun=true`` and the
+                ``{data, dslRules}`` envelope as the body. Omit to use the stored
+                rules: the request then carries ``?dryRun=false`` and ``data`` is
+                the body as is, so a document whose root keys are exactly
+                ``data`` and ``dslRules`` is validated as a document.
             reference_date: The date ``today`` stands for in the DSL rules
                 (``date`` or ``"YYYY-MM-DD"``), sent as the ``referenceDate``
                 query parameter. Omit to use the current UTC date.
@@ -1127,7 +1135,7 @@ class AsyncDocumentTypesWithRawResponse:
             "POST",
             f"/api/document-types/{quote(type_id, safe='')}/validate",
             json=_validate_body(data, dsl_rules),
-            params=_validate_params(reference_date),
+            params=_validate_params(reference_date, dsl_rules),
         )
         return RawResponse(
             response,

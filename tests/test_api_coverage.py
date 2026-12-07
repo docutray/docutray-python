@@ -900,7 +900,7 @@ class TestPathEncoding:
         assert paths == [
             f"/api/document-types/{self.ENCODED}",
             f"/api/document-types/{self.ENCODED}",
-            f"/api/document-types/{self.ENCODED}/validate",
+            f"/api/document-types/{self.ENCODED}/validate?dryRun=false",
             f"/api/knowledge-bases/{self.ENCODED}",
             f"/api/knowledge-bases/{self.ENCODED}/sync",
             f"/api/knowledge-bases/{self.ENCODED}/search",

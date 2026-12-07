@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `client.document_types.validate()` (sync, async and `with_raw_response`) always sends the `dryRun` query parameter ([docutray/docutray#1438](https://github.com/docutray/docutray/issues/1438), #39): `dryRun=true` with the `{data, dslRules}` body when `dsl_rules` is given (including `None` or `""`), and `dryRun=false` otherwise. The body is unchanged, and `reference_date` still travels as `referenceDate` alongside it. The SDK no longer relies on the API's deprecated detection of the dry run by the body's shape, whose responses carry a `Deprecation` header.
+
+### Fixed
+
+- `validate()` without `dsl_rules` now validates a document whose root keys are exactly `data` and `dslRules` as a document with the stored rules; it used to be read as a dry run. API deployments without the `dryRun` flag ignore it and keep the old behavior.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added

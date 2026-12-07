@@ -481,6 +481,14 @@ except DSLValidationError as e:
 client.document_types.update(type_id, dsl_rules=None)
 ```
 
+`validate()` always tells the API which mode it wants with the `dryRun` query parameter.
+With `dsl_rules` (including `None` or `""`, which validate without DSL) it sends
+`?dryRun=true` and the body `{"data": ..., "dslRules": ...}`. Without `dsl_rules` it sends
+`?dryRun=false` and the document itself as the body, so a document whose root keys happen to
+be exactly `data` and `dslRules` is validated as a document with the saved rules, never
+mistaken for a dry run. API deployments that predate the flag ignore it and fall back to
+reading the body's shape.
+
 Rules that use `today` (for example `field.issue_date dateBeforeOrEqual today`) compare
 against the current UTC date. Pass `reference_date` (a `date` or a `"YYYY-MM-DD"` string)
 to pin it, for example to re-validate a document as of the day it was issued. It is sent as

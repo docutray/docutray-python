@@ -111,8 +111,17 @@ def _validate_body(data: Any, dsl_rules: str | None | NotGiven) -> Any:
     return {"data": data, "dslRules": dsl_rules}
 
 
-def _validate_params(reference_date: str | date | None) -> dict[str, str] | None:
+def _validate_params(
+    reference_date: str | date | None, dsl_rules: str | None | NotGiven
+) -> dict[str, str]:
     """Build the query parameters for ``POST /api/document-types/{id}/validate``.
+
+    ``dryRun`` is always sent, so the API never guesses the mode from the body's
+    shape (docutray/docutray#1438): ``true`` when ``dsl_rules`` is given
+    (including ``None`` or ``""``), with the ``{data, dslRules}`` envelope as the
+    body; ``false`` otherwise, so the body is always the document, even one
+    whose root keys are exactly ``data`` and ``dslRules``. API versions without
+    the flag ignore it.
 
     ``reference_date`` travels as the ``referenceDate`` query parameter, never
     in the body: a body field would collide with a document that has its own
@@ -123,16 +132,19 @@ def _validate_params(reference_date: str | date | None) -> dict[str, str] | None
         TypeError: If ``reference_date`` is a ``datetime``, whose calendar day
             depends on the time zone.
     """
+    params = {"dryRun": "false" if isinstance(dsl_rules, NotGiven) else "true"}
     if reference_date is None:
-        return None
+        return params
     if isinstance(reference_date, datetime):
         raise TypeError(
             "reference_date takes a date or a 'YYYY-MM-DD' string, not a datetime; "
             "pass the UTC calendar day, e.g. dt.astimezone(timezone.utc).date()"
         )
     if isinstance(reference_date, date):
-        return {"referenceDate": reference_date.isoformat()}
-    return {"referenceDate": reference_date}
+        params["referenceDate"] = reference_date.isoformat()
+    else:
+        params["referenceDate"] = reference_date
+    return params
 
 
 class DocumentTypes:
@@ -297,7 +309,11 @@ class DocumentTypes:
                 root-list documents (validated with ``field[*]`` rules).
             dsl_rules: Temporary DSL rules for a dry run. They replace the stored
                 rules for this call only (JSON Schema still runs); ``None`` or
-                ``""`` validates without DSL. Omit to use the stored rules.
+                ``""`` validates without DSL. Sent with ``?dryRun=true`` and the
+                ``{data, dslRules}`` envelope as the body. Omit to use the stored
+                rules: the request then carries ``?dryRun=false`` and ``data`` is
+                the body as is, so a document whose root keys are exactly
+                ``data`` and ``dslRules`` is validated as a document.
             reference_date: The date ``today`` stands for in the DSL rules, as a
                 ``date`` or a ``"YYYY-MM-DD"`` string (a UTC calendar day). Sent
                 as the ``referenceDate`` query parameter; the body is unchanged.
@@ -337,7 +353,7 @@ class DocumentTypes:
             "POST",
             f"/api/document-types/{quote(type_id, safe='')}/validate",
             json=_validate_body(data, dsl_rules),
-            params=_validate_params(reference_date),
+            params=_validate_params(reference_date, dsl_rules),
         )
         return ValidationResult.model_validate(response.json())
 
@@ -642,7 +658,11 @@ class AsyncDocumentTypes:
                 root-list documents (validated with ``field[*]`` rules).
             dsl_rules: Temporary DSL rules for a dry run. They replace the stored
                 rules for this call only (JSON Schema still runs); ``None`` or
-                ``""`` validates without DSL. Omit to use the stored rules.
+                ``""`` validates without DSL. Sent with ``?dryRun=true`` and the
+                ``{data, dslRules}`` envelope as the body. Omit to use the stored
+                rules: the request then carries ``?dryRun=false`` and ``data`` is
+                the body as is, so a document whose root keys are exactly
+                ``data`` and ``dslRules`` is validated as a document.
             reference_date: The date ``today`` stands for in the DSL rules, as a
                 ``date`` or a ``"YYYY-MM-DD"`` string (a UTC calendar day). Sent
                 as the ``referenceDate`` query parameter; the body is unchanged.
@@ -660,7 +680,7 @@ class AsyncDocumentTypes:
             "POST",
             f"/api/document-types/{quote(type_id, safe='')}/validate",
             json=_validate_body(data, dsl_rules),
-            params=_validate_params(reference_date),
+            params=_validate_params(reference_date, dsl_rules),
         )
         return ValidationResult.model_validate(response.json())
 
