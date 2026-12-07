@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime
+from typing import Any
 
 import httpx
 import pytest
@@ -332,7 +333,10 @@ class TestValidateReferenceDate:
 
         request = route.calls.last.request
         assert request.url.path == self.PATH
-        assert dict(request.url.params) == {"referenceDate": "2024-09-30"}
+        assert dict(request.url.params) == {
+            "dryRun": "false",
+            "referenceDate": "2024-09-30",
+        }
         assert sent_json(route) == {"total": -5}
         assert result.reference_date == date(2024, 9, 30)
 
@@ -348,7 +352,8 @@ class TestValidateReferenceDate:
         )
 
         assert dict(route.calls.last.request.url.params) == {
-            "referenceDate": "2024-09-03"
+            "dryRun": "false",
+            "referenceDate": "2024-09-03",
         }
 
     def test_reference_date_with_dry_run_keeps_envelope(
@@ -367,10 +372,11 @@ class TestValidateReferenceDate:
 
         assert sent_json(route) == {"data": {"total": -5}, "dslRules": DSL_RULES}
         assert dict(route.calls.last.request.url.params) == {
-            "referenceDate": "2024-09-30"
+            "dryRun": "true",
+            "referenceDate": "2024-09-30",
         }
 
-    def test_no_reference_date_sends_no_query(
+    def test_no_reference_date_sends_only_dry_run_flag(
         self, client: Client, mock_api: respx.MockRouter
     ) -> None:
         route = mock_api.post(self.PATH).mock(
@@ -379,7 +385,7 @@ class TestValidateReferenceDate:
 
         result = client.document_types.validate("dt_123", {"total": -5})
 
-        assert route.calls.last.request.url.query == b""
+        assert route.calls.last.request.url.query == b"dryRun=false"
         assert result.reference_date is None
 
     def test_datetime_is_rejected(
@@ -457,7 +463,8 @@ class TestValidateReferenceDate:
         )
 
         assert dict(route.calls.last.request.url.params) == {
-            "referenceDate": "2024-09-30"
+            "dryRun": "false",
+            "referenceDate": "2024-09-30",
         }
         assert sent_json(route) == [{"total": -5}]
         assert raw.parse().reference_date == date(2024, 9, 30)
@@ -474,7 +481,8 @@ class TestValidateReferenceDate:
         )
 
         assert dict(route.calls.last.request.url.params) == {
-            "referenceDate": "2024-09-30"
+            "dryRun": "true",
+            "referenceDate": "2024-09-30",
         }
         assert sent_json(route) == {"data": [{"total": -5}], "dslRules": None}
         assert result.reference_date == date(2024, 9, 30)
@@ -491,7 +499,8 @@ class TestValidateReferenceDate:
         )
 
         assert dict(route.calls.last.request.url.params) == {
-            "referenceDate": "2024-09-30"
+            "dryRun": "false",
+            "referenceDate": "2024-09-30",
         }
         assert sent_json(route) == {"total": -5}
         assert raw.parse().reference_date == date(2024, 9, 30)
@@ -503,6 +512,204 @@ class TestValidateReferenceDate:
             await async_client.document_types.validate(
                 "dt_123", {}, reference_date=datetime(2024, 9, 30)
             )
+
+
+# Document whose root keys are exactly the dry-run envelope's: with the stored
+# rules it must still be validated as a document (docutray/docutray#1438).
+ENVELOPE_SHAPED_DOCUMENT = {"data": {"total": -5}, "dslRules": "not rules"}
+
+# (dsl_rules kwargs, data, expected dryRun, expected body)
+DRY_RUN_CASES = [
+    pytest.param({}, {"total": -5}, "false", {"total": -5}, id="stored-rules"),
+    pytest.param(
+        {},
+        ENVELOPE_SHAPED_DOCUMENT,
+        "false",
+        ENVELOPE_SHAPED_DOCUMENT,
+        id="stored-rules-envelope-shaped-document",
+    ),
+    pytest.param({}, [{"total": -5}], "false", [{"total": -5}], id="stored-rules-list"),
+    pytest.param(
+        {"dsl_rules": DSL_RULES},
+        {"total": -5},
+        "true",
+        {"data": {"total": -5}, "dslRules": DSL_RULES},
+        id="dry-run",
+    ),
+    pytest.param(
+        {"dsl_rules": None},
+        {"total": -5},
+        "true",
+        {"data": {"total": -5}, "dslRules": None},
+        id="dry-run-none",
+    ),
+    pytest.param(
+        {"dsl_rules": ""},
+        {"total": -5},
+        "true",
+        {"data": {"total": -5}, "dslRules": ""},
+        id="dry-run-empty",
+    ),
+    pytest.param(
+        {"dsl_rules": DSL_RULES},
+        [{"total": -5}],
+        "true",
+        {"data": [{"total": -5}], "dslRules": DSL_RULES},
+        id="dry-run-list",
+    ),
+    pytest.param(
+        {"dsl_rules": DSL_RULES},
+        ENVELOPE_SHAPED_DOCUMENT,
+        "true",
+        {"data": ENVELOPE_SHAPED_DOCUMENT, "dslRules": DSL_RULES},
+        id="dry-run-envelope-shaped-document",
+    ),
+]
+
+REFERENCE_DATES = [
+    pytest.param(None, {}, id="no-reference-date"),
+    pytest.param(
+        date(2024, 9, 30), {"referenceDate": "2024-09-30"}, id="reference-date"
+    ),
+]
+
+
+class TestValidateDryRunFlag:
+    """validate() always sends ?dryRun (docutray/docutray#1438)."""
+
+    PATH = "/api/document-types/dt_123/validate"
+
+    def _route(self, mock_api: respx.MockRouter) -> respx.Route:
+        return mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(200, json=VALIDATE_RESPONSE)
+        )
+
+    @staticmethod
+    def _assert_request(
+        route: respx.Route,
+        dry_run: str,
+        extra_params: dict[str, str],
+        body: object,
+    ) -> None:
+        request = route.calls.last.request
+        assert request.url.path == TestValidateDryRunFlag.PATH
+        assert dict(request.url.params) == {"dryRun": dry_run, **extra_params}
+        assert request.url.params.get_list("dryRun") == [dry_run]
+        assert sent_json(route) == body
+
+    @pytest.mark.parametrize(("reference_date", "extra_params"), REFERENCE_DATES)
+    @pytest.mark.parametrize(("kwargs", "data", "dry_run", "body"), DRY_RUN_CASES)
+    def test_sync(
+        self,
+        client: Client,
+        mock_api: respx.MockRouter,
+        kwargs: dict[str, Any],
+        data: Any,
+        dry_run: str,
+        body: object,
+        reference_date: date | None,
+        extra_params: dict[str, str],
+    ) -> None:
+        route = self._route(mock_api)
+
+        client.document_types.validate(
+            "dt_123", data, reference_date=reference_date, **kwargs
+        )
+
+        self._assert_request(route, dry_run, extra_params, body)
+
+    @pytest.mark.parametrize(("reference_date", "extra_params"), REFERENCE_DATES)
+    @pytest.mark.parametrize(("kwargs", "data", "dry_run", "body"), DRY_RUN_CASES)
+    def test_sync_raw(
+        self,
+        client: Client,
+        mock_api: respx.MockRouter,
+        kwargs: dict[str, Any],
+        data: Any,
+        dry_run: str,
+        body: object,
+        reference_date: date | None,
+        extra_params: dict[str, str],
+    ) -> None:
+        route = self._route(mock_api)
+
+        raw = client.document_types.with_raw_response.validate(
+            "dt_123", data, reference_date=reference_date, **kwargs
+        )
+
+        self._assert_request(route, dry_run, extra_params, body)
+        assert raw.parse().valid is False
+
+    @pytest.mark.parametrize(("reference_date", "extra_params"), REFERENCE_DATES)
+    @pytest.mark.parametrize(("kwargs", "data", "dry_run", "body"), DRY_RUN_CASES)
+    async def test_async(
+        self,
+        async_client: AsyncClient,
+        mock_api: respx.MockRouter,
+        kwargs: dict[str, Any],
+        data: Any,
+        dry_run: str,
+        body: object,
+        reference_date: date | None,
+        extra_params: dict[str, str],
+    ) -> None:
+        route = self._route(mock_api)
+
+        await async_client.document_types.validate(
+            "dt_123", data, reference_date=reference_date, **kwargs
+        )
+
+        self._assert_request(route, dry_run, extra_params, body)
+
+    @pytest.mark.parametrize(("reference_date", "extra_params"), REFERENCE_DATES)
+    @pytest.mark.parametrize(("kwargs", "data", "dry_run", "body"), DRY_RUN_CASES)
+    async def test_async_raw(
+        self,
+        async_client: AsyncClient,
+        mock_api: respx.MockRouter,
+        kwargs: dict[str, Any],
+        data: Any,
+        dry_run: str,
+        body: object,
+        reference_date: date | None,
+        extra_params: dict[str, str],
+    ) -> None:
+        route = self._route(mock_api)
+
+        raw = await async_client.document_types.with_raw_response.validate(
+            "dt_123", data, reference_date=reference_date, **kwargs
+        )
+
+        self._assert_request(route, dry_run, extra_params, body)
+        assert raw.parse().valid is False
+
+    def test_datetime_rejected_before_request_in_dry_run(
+        self, client: Client, mock_api: respx.MockRouter
+    ) -> None:
+        route = self._route(mock_api)
+
+        with pytest.raises(TypeError, match="not a datetime"):
+            client.document_types.validate(
+                "dt_123",
+                {},
+                dsl_rules=DSL_RULES,
+                reference_date=datetime(2024, 9, 30, 12, 0),
+            )
+
+        assert not route.called
+
+    def test_dry_run_bad_request(
+        self, client: Client, mock_api: respx.MockRouter
+    ) -> None:
+        message = "Con dryRun=true el cuerpo debe ser {data, dslRules}; falta: dslRules"
+        mock_api.post(self.PATH).mock(
+            return_value=httpx.Response(400, json={"error": message})
+        )
+
+        with pytest.raises(BadRequestError) as exc_info:
+            client.document_types.validate("dt_123", {}, dsl_rules=DSL_RULES)
+
+        assert exc_info.value.message == message
 
 
 class TestDSLValidationError:
