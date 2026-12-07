@@ -32,6 +32,13 @@ pip install docutray[docs]
 
 - Python 3.10+
 
+### Packaging note
+
+`docutray.__version__` (also sent in the `User-Agent` header) is read from the installed
+package metadata. Apps frozen with PyInstaller must bundle it with `--copy-metadata docutray`
+(or `copy_metadata("docutray")` from `PyInstaller.utils.hooks` in a spec file or hook);
+otherwise they report `0.0.0+unknown`.
+
 ## Quick Start
 
 ### Synchronous Usage
