@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
 ### Changed
 
 - `client.document_types.validate()` (sync, async and `with_raw_response`) always sends the `dryRun` query parameter ([docutray/docutray#1438](https://github.com/docutray/docutray/issues/1438), #39): `dryRun=true` with the `{data, dslRules}` body when `dsl_rules` is given (including `None` or `""`), and `dryRun=false` otherwise. The body is unchanged, and `reference_date` still travels as `referenceDate` alongside it. The SDK no longer relies on the API's deprecated detection of the dry run by the body's shape, whose responses carry a `Deprecation` header.
@@ -15,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `validate()` without `dsl_rules` now validates a document whose root keys are exactly `data` and `dslRules` as a document with the stored rules; it used to be read as a dry run. API deployments without the `dryRun` flag ignore it and keep the old behavior.
 - `docutray.__version__` (and the `User-Agent: docutray-python/<version>` header) is read from the installed package metadata, so `pyproject.toml` is the only place a release sets the version and a wheel can no longer report a different version than it was published as (#38). Imported from a source tree without installed metadata, it reports `0.0.0+unknown`. The publish workflow also installs the built wheel and fails when its `docutray.__version__` differs from the tag.
+
+### Packaging note
+
+- Apps frozen with PyInstaller must bundle the package metadata, with `--copy-metadata docutray` (or `copy_metadata("docutray")` from `PyInstaller.utils.hooks` in a spec file or hook), so `docutray.__version__` and the `User-Agent` report the real version; without it they report `0.0.0+unknown`.
 
 ## [0.5.0] - 2026-12-04
 
@@ -173,7 +179,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pre-commit hooks for code quality enforcement
 - Full test coverage for all public APIs
 
-[Unreleased]: https://github.com/docutray/docutray-python/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/docutray/docutray-python/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/docutray/docutray-python/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/docutray/docutray-python/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/docutray/docutray-python/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/docutray/docutray-python/compare/v0.3.0...v0.4.0
