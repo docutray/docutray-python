@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import os
 from io import BytesIO, UnsupportedOperation
 from pathlib import Path
 
@@ -211,8 +212,13 @@ class TestContentTypeDetection:
             def fileno(self) -> int:
                 return 1234
 
-        def fstat(_descriptor: int) -> None:
-            raise OSError("Bad file descriptor")
+        # Only for this socket: pytest uses os.fstat() too
+        real_fstat = os.fstat
+
+        def fstat(descriptor: int) -> os.stat_result:
+            if descriptor == 1234:
+                raise OSError("Bad file descriptor")
+            return real_fstat(descriptor)
 
         monkeypatch.setattr("docutray._files.os.fstat", fstat)
 

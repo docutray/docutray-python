@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
 ### Changed
 
 - Requests that start billable work (`convert.run()`, `convert.run_async()`, `identify.run()`, `identify.run_async()`, `split.create()` and `steps.run_async()`; sync, async and `with_raw_response`) are retried only when the server did not start the work: failure to connect (DNS failure, refused connection, unreachable host, connect timeout, no free connection in the pool), 429 or 503. After a read or write timeout, a lost connection, a response cut halfway or a 500, 502 or 504 they now fail at once, whatever `max_retries` is; before, the document was sent again and could be billed up to `max_retries + 1` times. Other requests, including status checks, keep their retries.
@@ -30,7 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `steps.with_raw_response.run_async()` (sync and async) accepts `document_metadata` and a positional `step_id`, as `steps.run_async()` does. It used to take the metadata as `input_data` and send it with that name, which the API ignores, so the metadata was lost.
 - README examples that raised `AttributeError`: `page.total_pages`, `kb.document_count`, `status.progress`, `is_failed()` on a conversion, and `conversion_id` and `status` on the result of `convert.run()`. Every example now runs in the tests.
 - Docstrings: the default base URL is `https://app.docutray.com`, the async example of `steps` uses `wait_async()`, and the raw response example of `identify` passes `document_type_code_options`.
-- The generated API reference includes the parameters of the client constructors and every exception, lists the arguments one by one, and its examples can be copied.
+- The docstring of `AsyncPage.next_page()` says that it raises `RuntimeError` after the last page, as it always did, not `StopIteration`.
+- The wheel and the sdist include the `LICENSE` file.
+- The generated API reference includes the parameters of the client constructors, every exception, and `Page`, `AsyncPage` and `RawResponse`, lists the arguments one by one, and its examples can be copied.
 
 ### Deprecated
 
@@ -208,7 +212,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pre-commit hooks for code quality enforcement
 - Full test coverage for all public APIs
 
-[Unreleased]: https://github.com/docutray/docutray-python/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/docutray/docutray-python/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/docutray/docutray-python/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/docutray/docutray-python/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/docutray/docutray-python/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/docutray/docutray-python/compare/v0.4.0...v0.4.1
