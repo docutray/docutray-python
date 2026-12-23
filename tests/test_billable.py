@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import json
 import os
@@ -491,8 +492,59 @@ async def test_file_that_is_read_once_is_not_resent(
     assert route.call_count == 1
     assert PDF in route.calls.last.request.content
 
-    # Nothing was read if there was no connection
-    route.mock(side_effect=httpx.ConnectError("refused"))
-    with pytest.raises(APIConnectionError):
-        await case.call(file={"file": Stream()})
-    assert route.call_count == 1 + 4
+
+@every_method
+async def test_refused_connection_does_not_resend_an_empty_document(
+    case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With a real closed port: old httpx versions read the file before connecting."""
+
+    class Stream:
+        def __init__(self) -> None:
+            self.read = BytesIO(PDF).read
+
+    delays: list[int] = []
+    monkeypatch.setattr(
+        "docutray._http.calculate_delay", lambda *_args: delays.append(1) or 0.0
+    )
+    with socket.socket() as reserved:
+        reserved.bind(("127.0.0.1", 0))
+        base_url = f"http://127.0.0.1:{reserved.getsockname()[1]}"
+        with pytest.raises(APIConnectionError):
+            await case.call(base_url, file={"file": Stream()})
+        assert delays == []
+        with pytest.raises(APIConnectionError):
+            await case.call(base_url, file={"file": BytesIO(PDF)})
+        assert len(delays) == 3
+
+
+@every_method
+@pytest.mark.parametrize("sent", [b"", PDF])
+async def test_non_blocking_pipe_without_an_end_is_rejected(
+    case: Case, api: respx.MockRouter, sent: bytes
+) -> None:
+    route = api.post(case.path).respond(200, json={})
+    read_fd, write_fd = os.pipe()
+    os.set_blocking(read_fd, False)
+    with os.fdopen(read_fd, "rb") as pipe, os.fdopen(write_fd, "wb", 0) as writer:
+        writer.write(sent)
+        with pytest.raises(ValueError, match="non-blocking"):
+            await case.call(file={"file": pipe})
+    assert route.call_count == 0
+
+
+@pytest.mark.parametrize("case", [case for case in CASES if case.values[0].is_async])
+async def test_reading_a_pipe_does_not_block_the_event_loop(
+    case: Case, api: respx.MockRouter
+) -> None:
+    route = api.post(case.path).respond(429)
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb") as pipe:
+        call = asyncio.create_task(case.call(file={"file": pipe}, max_retries=0))
+        # The pipe only ends if the loop goes on while it is read
+        await asyncio.sleep(0.02)
+        with os.fdopen(write_fd, "wb") as writer:
+            writer.write(PDF)
+        with pytest.raises(RateLimitError):
+            await call
+    assert PDF in route.calls.last.request.content

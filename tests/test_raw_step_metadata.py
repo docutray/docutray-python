@@ -95,6 +95,25 @@ async def test_both_names_are_rejected(send: Any, is_async: bool) -> None:
         )
 
 
+@every_source
+@sync_and_async
+@pytest.mark.parametrize(
+    ("raw", "name"),
+    [(False, "document_metadata"), (True, "document_metadata"), (True, "input_data")],
+)
+@pytest.mark.filterwarnings("ignore:input_data")
+async def test_nested_metadata_is_only_rejected_with_a_file(
+    send: Any, source: dict[str, Any], is_async: bool, raw: bool, name: str
+) -> None:
+    nested = {"order": {"id": 1}}
+    if "file" in source:
+        with pytest.raises(ValueError, match="nested: order"):
+            await send(is_async, raw, **source, **{name: nested})
+    else:
+        sent = await send(is_async, raw, **source, **{name: nested})
+        assert sent["document_metadata"] == nested
+
+
 @pytest.mark.parametrize("client_class", [Client, AsyncClient])
 def test_raw_methods_take_the_same_parameters(client_class: Any) -> None:
     client = client_class(api_key="test")

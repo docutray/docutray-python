@@ -79,7 +79,7 @@ Requests that start billable work (`convert.run()`, `convert.run_async()`, `iden
 - **AND** for a 502 or 504, the error message says that sending the document again can be billed again
 
 #### Scenario: File that can only be read once
-- **WHEN** a billable request sends a file object that cannot seek and is not a pipe or a socket, and receives a 429 or 503
+- **WHEN** a billable request sends a file object that cannot seek and is not a pipe or a socket, and it receives a 429 or 503 or cannot connect
 - **THEN** the request is not sent again, because it would send an empty document
 
 #### Scenario: Refused connection, 429 or 503

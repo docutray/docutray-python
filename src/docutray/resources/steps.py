@@ -7,7 +7,13 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
-from .._files import prepare_base64_upload, prepare_file_upload, prepare_url_upload
+from .._files import (
+    check_flat_metadata,
+    prepare_base64_upload,
+    prepare_file_upload,
+    prepare_url_upload,
+    read_stream_async,
+)
 from .._types import FileInput
 from ..types.step import StepExecutionStatus
 
@@ -77,6 +83,8 @@ class Steps:
             >>> print(f"Execution ID: {status.execution_id}")
         """
         if file is not None:
+            if document_metadata:
+                check_flat_metadata(document_metadata)
             upload = prepare_file_upload(file, content_type=content_type)
             data: dict[str, Any] = {}
             if document_metadata:
@@ -193,7 +201,11 @@ class AsyncSteps:
             The initial execution status with execution_id.
         """
         if file is not None:
-            upload = prepare_file_upload(file, content_type=content_type)
+            if document_metadata:
+                check_flat_metadata(document_metadata)
+            upload = prepare_file_upload(
+                await read_stream_async(file), content_type=content_type
+            )
             data: dict[str, Any] = {}
             if document_metadata:
                 # Multipart form data requires JSON-stringified metadata

@@ -306,11 +306,14 @@ class AsyncConvertWithRawResponse:
             prepare_base64_upload,
             prepare_file_upload,
             prepare_url_upload,
+            read_stream_async,
         )
         from .types.convert import ConversionResult
 
         if file is not None:
-            upload = prepare_file_upload(file, content_type=content_type)
+            upload = prepare_file_upload(
+                await read_stream_async(file), content_type=content_type
+            )
 
             data: dict[str, Any] = {"document_type_code": document_type_code}
             if document_metadata:
@@ -369,11 +372,14 @@ class AsyncConvertWithRawResponse:
             prepare_base64_upload,
             prepare_file_upload,
             prepare_url_upload,
+            read_stream_async,
         )
         from .types.convert import ConversionStatus
 
         if file is not None:
-            upload = prepare_file_upload(file, content_type=content_type)
+            upload = prepare_file_upload(
+                await read_stream_async(file), content_type=content_type
+            )
 
             data: dict[str, Any] = {"document_type_code": document_type_code}
             if document_metadata:
@@ -638,6 +644,7 @@ class AsyncIdentifyWithRawResponse:
             prepare_base64_upload,
             prepare_file_upload,
             prepare_url_upload,
+            read_stream_async,
         )
         from .types.identify import IdentificationResult
 
@@ -647,7 +654,9 @@ class AsyncIdentifyWithRawResponse:
                 "document type code"
             )
         if file is not None:
-            upload = prepare_file_upload(file, content_type=content_type)
+            upload = prepare_file_upload(
+                await read_stream_async(file), content_type=content_type
+            )
             data: dict[str, Any] = {"image_content_type": upload.content_type}
             data["document_type_code_options"] = json.dumps(document_type_code_options)
             if document_metadata:
@@ -707,6 +716,7 @@ class AsyncIdentifyWithRawResponse:
             prepare_base64_upload,
             prepare_file_upload,
             prepare_url_upload,
+            read_stream_async,
         )
         from .types.identify import IdentificationStatus
 
@@ -716,7 +726,9 @@ class AsyncIdentifyWithRawResponse:
                 "document type code"
             )
         if file is not None:
-            upload = prepare_file_upload(file, content_type=content_type)
+            upload = prepare_file_upload(
+                await read_stream_async(file), content_type=content_type
+            )
             data: dict[str, Any] = {"image_content_type": upload.content_type}
             data["document_type_code_options"] = json.dumps(document_type_code_options)
             if document_metadata:
@@ -1341,6 +1353,7 @@ class StepsWithRawResponse:
             RawResponse wrapping the HTTP response.
         """
         from ._files import (
+            check_flat_metadata,
             prepare_base64_upload,
             prepare_file_upload,
             prepare_url_upload,
@@ -1349,6 +1362,8 @@ class StepsWithRawResponse:
 
         document_metadata = _step_metadata(document_metadata, input_data)
         if file is not None:
+            if document_metadata:
+                check_flat_metadata(document_metadata)
             upload = prepare_file_upload(file, content_type=content_type)
 
             data: dict[str, Any] = {}
@@ -1439,15 +1454,21 @@ class AsyncStepsWithRawResponse:
             RawResponse wrapping the HTTP response.
         """
         from ._files import (
+            check_flat_metadata,
             prepare_base64_upload,
             prepare_file_upload,
             prepare_url_upload,
+            read_stream_async,
         )
         from .types.step import StepExecutionStatus
 
         document_metadata = _step_metadata(document_metadata, input_data)
         if file is not None:
-            upload = prepare_file_upload(file, content_type=content_type)
+            if document_metadata:
+                check_flat_metadata(document_metadata)
+            upload = prepare_file_upload(
+                await read_stream_async(file), content_type=content_type
+            )
 
             data: dict[str, Any] = {}
             if document_metadata:
@@ -1962,12 +1983,13 @@ class AsyncSplitWithRawResponse:
         document_metadata: dict[str, Any] | None = None,
     ) -> RawResponse[SplitStatus]:
         """Start a split and return the raw HTTP response."""
+        from ._files import read_stream_async
         from .resources.split import SPLIT_PATH, _create_request
 
         response = await self._split._client._post_billable(
             SPLIT_PATH,
             **_create_request(
-                file=file,
+                file=await read_stream_async(file),
                 url=url,
                 file_base64=file_base64,
                 content_type=content_type,

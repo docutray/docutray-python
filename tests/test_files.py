@@ -192,6 +192,13 @@ class TestContentTypeDetection:
         # A Path is not read to detect its type
         assert prepare_file_upload(path).content_type == "image/jpeg"
 
+    @pytest.mark.parametrize("name", [r"C:\folder\a.pdf", "/folder/a.pdf", "a.pdf"])
+    def test_local_folders_are_not_sent(self, name: str) -> None:
+        file = BytesIO(b"%PDF-1.7")
+        file.name = name
+
+        assert prepare_file_upload(file).files["image"][0] == "a.pdf"
+
     def test_position_is_kept(self) -> None:
         file = BytesIO(b"%PDF-1.7")
         file.seek(3)

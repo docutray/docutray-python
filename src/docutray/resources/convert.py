@@ -7,7 +7,12 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
-from .._files import prepare_base64_upload, prepare_file_upload, prepare_url_upload
+from .._files import (
+    prepare_base64_upload,
+    prepare_file_upload,
+    prepare_url_upload,
+    read_stream_async,
+)
 from .._types import FileInput
 from ..types.convert import ConversionResult, ConversionStatus
 
@@ -256,7 +261,9 @@ class AsyncConvert:
             The conversion result with extracted data.
         """
         if file is not None:
-            upload = prepare_file_upload(file, content_type=content_type)
+            upload = prepare_file_upload(
+                await read_stream_async(file), content_type=content_type
+            )
             data: dict[str, Any] = {"document_type_code": document_type_code}
             if document_metadata:
                 # Multipart form data requires JSON-stringified metadata
@@ -312,7 +319,9 @@ class AsyncConvert:
             The initial conversion status with conversion_id.
         """
         if file is not None:
-            upload = prepare_file_upload(file, content_type=content_type)
+            upload = prepare_file_upload(
+                await read_stream_async(file), content_type=content_type
+            )
             data: dict[str, Any] = {"document_type_code": document_type_code}
             if document_metadata:
                 # Multipart form data requires JSON-stringified metadata

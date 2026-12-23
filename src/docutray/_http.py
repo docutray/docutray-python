@@ -321,7 +321,9 @@ class SyncHTTPClient:
             except httpx.TimeoutException as e:
                 last_exception = _connection_error(e, billable)
 
-                if should_retry(attempt, retry_config, exception=last_exception):
+                if can_resend and should_retry(
+                    attempt, retry_config, exception=last_exception
+                ):
                     delay = calculate_delay(attempt, retry_config)
 
                     if logging_enabled:
@@ -340,7 +342,9 @@ class SyncHTTPClient:
             except httpx.RequestError as e:
                 last_exception = _connection_error(e, billable)
 
-                if should_retry(attempt, retry_config, exception=last_exception):
+                if can_resend and should_retry(
+                    attempt, retry_config, exception=last_exception
+                ):
                     delay = calculate_delay(attempt, retry_config)
 
                     if logging_enabled:
@@ -486,7 +490,9 @@ class AsyncHTTPClient:
             except httpx.TimeoutException as e:
                 last_exception = _connection_error(e, billable)
 
-                if should_retry(attempt, retry_config, exception=last_exception):
+                if can_resend and should_retry(
+                    attempt, retry_config, exception=last_exception
+                ):
                     delay = calculate_delay(attempt, retry_config)
 
                     if logging_enabled:
@@ -505,7 +511,9 @@ class AsyncHTTPClient:
             except httpx.RequestError as e:
                 last_exception = _connection_error(e, billable)
 
-                if should_retry(attempt, retry_config, exception=last_exception):
+                if can_resend and should_retry(
+                    attempt, retry_config, exception=last_exception
+                ):
                     delay = calculate_delay(attempt, retry_config)
 
                     if logging_enabled:
