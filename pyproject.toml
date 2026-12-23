@@ -4,6 +4,7 @@ version = "0.7.0"
 description = "Python library for the DocuTray API"
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Roberto Arce", email = "robertoarcee@gmail.com" }
 ]
