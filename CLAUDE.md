@@ -106,7 +106,7 @@ DocuTrayError (base)
 
 ### Billable requests
 
-A request that processes a document is billed, so sending it twice can charge twice. With `billable=True`, `_http.py` retries it only when it was never sent, or on 429 and 503. Do not retry it on a timeout, a lost connection, or 500, 502 and 504. Pass `billable=True` for any new endpoint that processes documents.
+A request that processes a document is billed, so sending it twice can charge twice. `_http.py` retries it only when it was never sent, or on 429 and 503, and never when the file can be read only once. Do not retry it on a timeout, a lost connection, or 500, 502 and 504. Use `_post_billable()` for any new endpoint that processes documents.
 
 ### Advanced Features
 
@@ -157,7 +157,7 @@ Both PyPI and TestPyPI must be configured with:
 ## Examples
 
 The `examples/` directory contains runnable scripts demonstrating SDK usage:
-- Each script runs one example with a single sync API call (to avoid unnecessary charges)
+- Each script runs one example that processes a single document (to avoid unnecessary charges)
 - Alternative usage modes (URL, async) are provided as uncalled functions for reference
 - Setup: `pip install docutray python-dotenv`, configure `.env` from `.env.example`
 
