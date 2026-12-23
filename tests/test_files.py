@@ -164,7 +164,7 @@ class TestContentTypeDetection:
         assert upload.content_type == "image/png"
 
     def test_explicit_filename_wins(self) -> None:
-        upload = prepare_file_upload(b"%PDF-1.7", filename="scan.png")
+        upload = prepare_file_upload(b"anything", filename="scan.png")
 
         assert upload.files["image"][0] == "scan.png"
         assert upload.content_type == "image/png"
@@ -177,6 +177,20 @@ class TestContentTypeDetection:
 
         assert upload.files["image"][0] == "scan.JPG"
         assert upload.content_type == "image/jpeg"
+
+    def test_content_wins_over_the_extension(self, tmp_path: Path) -> None:
+        path = tmp_path / "scan.jpg"
+        path.write_bytes(b"%PDF-1.7")
+        with path.open("rb") as file:
+            opened = prepare_file_upload(file)
+            explicit = prepare_file_upload(file, content_type="image/png")
+        named = prepare_file_upload(b"%PDF-1.7", filename="scan.jpg")
+
+        assert opened.files["image"][0] == named.files["image"][0] == "scan.jpg"
+        assert opened.content_type == named.content_type == "application/pdf"
+        assert explicit.content_type == "image/png"
+        # A Path is not read to detect its type
+        assert prepare_file_upload(path).content_type == "image/jpeg"
 
     def test_position_is_kept(self) -> None:
         file = BytesIO(b"%PDF-1.7")

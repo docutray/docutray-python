@@ -292,10 +292,12 @@ if final_status.is_success():
     print(final_status.data)
 ```
 
-`file` accepts a `Path`, `bytes` or a binary file object. Without a file name or
-`content_type`, the SDK detects PDF, PNG, JPEG, WebP, TIFF, GIF and BMP from the
-first bytes, and sends anything else as PDF. Give a path as `Path("invoice.pdf")`,
-not as a `str`.
+`file` accepts a `Path`, `bytes` or a binary file object. Give a path as
+`Path("invoice.pdf")`, not as a `str`. Without `content_type`, the type of a `Path`
+comes from its extension. For `bytes` and file objects, the SDK detects PDF, PNG,
+JPEG, WebP, TIFF, GIF and BMP from the first bytes, then looks at the extension of
+the file name, and sends anything else as PDF. A pipe, such as `sys.stdin.buffer`,
+is read into memory before it is sent.
 
 #### Validation results
 

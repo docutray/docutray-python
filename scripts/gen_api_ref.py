@@ -191,6 +191,15 @@ def format_example(section: str) -> str:
     return "\n".join(lines).strip()
 
 
+def format_description(docstring: griffe.Docstring) -> str:
+    """Format a docstring without arguments: its text and its example."""
+    sections = extract_docstring_sections(docstring.value)
+    if not sections["example"]:
+        return docstring.value
+    example = format_example(sections["example"])
+    return f"{sections['description']}\n\n**Example:**\n\n```python\n{example}\n```"
+
+
 def format_method_doc(method: griffe.Function) -> str:
     """Format a method's documentation as Markdown."""
     lines = []
@@ -416,7 +425,7 @@ def generate_resource_doc(module: griffe.Module, resource_name: str) -> str:
 
     # Get module docstring
     if module.docstring:
-        lines.append(f"{module.docstring.value}\n")
+        lines.append(f"{format_description(module.docstring)}\n")
 
     # Document public classes
     for name, member in sorted(module.members.items()):
@@ -432,7 +441,7 @@ def generate_types_doc(module: griffe.Module, type_name: str) -> str:
 
     # Get module docstring
     if module.docstring:
-        lines.append(f"{module.docstring.value}\n")
+        lines.append(f"{format_description(module.docstring)}\n")
 
     # Type aliases (Literal unions) defined in the module
     lines.extend(format_type_aliases(module))
@@ -442,7 +451,7 @@ def generate_types_doc(module: griffe.Module, type_name: str) -> str:
         if isinstance(member, griffe.Class) and is_public(name):
             lines.append(f"### `{name}`\n")
             if member.docstring:
-                lines.append(f"{member.docstring.value}\n")
+                lines.append(f"{format_description(member.docstring)}\n")
 
             # Document fields
             fields = []

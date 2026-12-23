@@ -46,7 +46,7 @@ The SDK SHALL accept base64-encoded file data.
 - **THEN** the SDK constructs proper request with content type
 
 ### Requirement: Content type detection
-The SDK SHALL automatically detect content type from file extension when not explicitly provided.
+When the content type is not explicitly provided, the SDK SHALL detect it: from the extension of a `Path`, and from the first bytes of `bytes` and file objects. If those bytes are not of a known type, it SHALL use the extension of the filename, or `application/pdf` without a known one.
 
 #### Scenario: Detect PDF content type
 - **WHEN** user passes `file=Path("document.pdf")` without content_type
@@ -55,3 +55,7 @@ The SDK SHALL automatically detect content type from file extension when not exp
 #### Scenario: Detect image content type
 - **WHEN** user passes `file=Path("scan.jpg")` without content_type
 - **THEN** the SDK detects and uses `image/jpeg`
+
+#### Scenario: Content of an open file differs from its extension
+- **WHEN** user passes `file=open("scan.jpg", "rb")` without content_type and the file holds a PDF
+- **THEN** the SDK uses `application/pdf`

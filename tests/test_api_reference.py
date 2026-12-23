@@ -65,8 +65,10 @@ def test_examples_can_be_copied(pages: dict[str, str]) -> None:
         )
     ]
     assert len(examples) > 30
+    assert "types/webhook.md" in dict(examples)
+    for name, page in pages.items():
+        assert ">>>" not in page, name
     for name, example in examples:
-        assert ">>>" not in example, name
         compile(example, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
 
 

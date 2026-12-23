@@ -131,7 +131,9 @@ class Scenario:
             return {key: "job_1", "status": "ENQUEUED"}
         if self.fails:
             status = "FAILED" if kind == "split" else "ERROR"
-            return {key: "job_1", "status": status, "error": "Unreadable"}
+            # Only steps describe the error with an object
+            error = {"message": "Unreadable"} if kind == "steps" else "Unreadable"
+            return {key: "job_1", "status": status, "error": error}
         result = {"segments": SEGMENTS} if kind == "split" else {"data": {"total": 1}}
         return {key: "job_1", "status": "SUCCESS", **result}
 
@@ -149,7 +151,11 @@ class Scenario:
                 }
             )
         if request.url.path == "/api/document-types" and request.method == "GET":
-            return self._page(DOCUMENT_TYPE)
+            # The list leaves out the schema and the rules
+            details = ("jsonSchema", "dslRules")
+            return self._page(
+                {k: v for k, v in DOCUMENT_TYPE.items() if k not in details}
+            )
         if request.method == "GET":
             return self._ok({"data": DOCUMENT_TYPE})
         rules = json.loads(request.content).get("dslRules")

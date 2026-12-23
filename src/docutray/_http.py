@@ -23,6 +23,7 @@ from ._exceptions import (
     APITimeoutError,
     raise_for_status,
 )
+from ._files import can_rewind
 from ._version import __version__
 
 # Configure logger
@@ -140,6 +141,9 @@ _UNKNOWN_OUTCOME_STATUS_CODES = frozenset({502, 504})
 # The request was not sent: no connection was made, or none was free
 _NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 
+# Nothing was sent either, but trying again would fail in the same way
+_NOT_SENDABLE = (httpx.UnsupportedProtocol, httpx.ProxyError)
+
 
 def _is_retryable_status(
     attempt: int, config: RetryConfig, status_code: int, billable: bool
@@ -148,6 +152,11 @@ def _is_retryable_status(
     if billable and status_code not in BILLABLE_RETRYABLE_STATUS_CODES:
         return False
     return should_retry(attempt, config, status_code=status_code)
+
+
+def _can_resend(files: dict[str, tuple[str, Any, str]] | None) -> bool:
+    """Whether the files of a request can be read again to send it again."""
+    return all(can_rewind(file) for _, file, _ in (files or {}).values())
 
 
 def _connection_error(error: httpx.RequestError, billable: bool) -> APIConnectionError:
@@ -163,6 +172,8 @@ def _connection_error(error: httpx.RequestError, billable: bool) -> APIConnectio
     )
     if not billable or isinstance(error, _NEVER_SENT):
         return error_class(str(error))
+    if isinstance(error, _NOT_SENDABLE):
+        return error_class(str(error), should_retry=False)
     # Some httpx errors have no message
     reason = (str(error) or type(error).__name__).rstrip(".")
     return error_class(f"{reason}. {BILLING_NOTE}", should_retry=False)
@@ -267,6 +278,7 @@ class SyncHTTPClient:
         client = self._ensure_client()
         last_exception: Exception | None = None
         logging_enabled = _is_logging_enabled()
+        can_resend = _can_resend(kwargs.get("files"))
         retry_config = (
             self._retry_config
             if max_retries is None
@@ -282,7 +294,7 @@ class SyncHTTPClient:
                     status_code = response.status_code
 
                     # Check if we should retry
-                    if _is_retryable_status(
+                    if can_resend and _is_retryable_status(
                         attempt, retry_config, status_code, billable
                     ):
                         retry_after = _get_retry_after(response)
@@ -431,6 +443,7 @@ class AsyncHTTPClient:
         client = self._ensure_client()
         last_exception: Exception | None = None
         logging_enabled = _is_logging_enabled()
+        can_resend = _can_resend(kwargs.get("files"))
         retry_config = (
             self._retry_config
             if max_retries is None
@@ -446,7 +459,7 @@ class AsyncHTTPClient:
                     status_code = response.status_code
 
                     # Check if we should retry
-                    if _is_retryable_status(
+                    if can_resend and _is_retryable_status(
                         attempt, retry_config, status_code, billable
                     ):
                         retry_after = _get_retry_after(response)

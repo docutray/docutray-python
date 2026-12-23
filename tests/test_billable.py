@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
 import socket
 import struct
 import threading
 from collections.abc import Callable, Iterator
+from io import BytesIO
 from typing import Any
 
 import httpx
@@ -21,6 +23,7 @@ from docutray import (
     AsyncClient,
     Client,
     QuotaExceededError,
+    RateLimitError,
 )
 
 BASE_URL = "https://api.test.docutray.com"
@@ -176,7 +179,6 @@ class TestSimulated:
             httpx.WriteError,
             httpx.CloseError,
             httpx.RemoteProtocolError,
-            httpx.ProxyError,
             httpx.DecodingError,
         ],
     )
@@ -203,6 +205,16 @@ class TestSimulated:
         with pytest.raises(APITimeoutError):
             await case.call()
         assert route.call_count == 2
+
+    @pytest.mark.parametrize("error", [httpx.UnsupportedProtocol, httpx.ProxyError])
+    async def test_not_sendable_fails_without_billing_note(
+        self, case: Case, api: respx.MockRouter, error: type[httpx.TransportError]
+    ) -> None:
+        route = api.post(case.path).mock(side_effect=error("not sent"))
+        with pytest.raises(APIConnectionError) as caught:
+            await case.call()
+        assert route.call_count == 1
+        assert caught.value.message == "not sent"
 
     @pytest.mark.parametrize(
         "file", [{"url": "https://example.com/a.pdf"}, {"file_base64": "JVBERi0="}]
@@ -445,3 +457,42 @@ def test_split_metadata_matches_the_detected_type(api: respx.MockRouter) -> None
     body = route.calls[0].request.content
     assert b'name="image_content_type"\r\n\r\nimage/gif' in body
     assert json.dumps(OPTIONS).encode() in body
+
+
+@every_method
+@pytest.mark.parametrize("status", [429, 503])
+async def test_retry_sends_the_whole_document(
+    case: Case, api: respx.MockRouter, status: int
+) -> None:
+    route = api.post(case.path).respond(status)
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(write_fd, "wb") as writer:
+        writer.write(PDF)
+    with os.fdopen(read_fd, "rb") as pipe, pytest.raises(APIError):
+        await case.call(file={"file": pipe})
+
+    assert route.call_count == 4
+    for call in route.calls:
+        assert PDF in call.request.content
+        assert b"application/pdf" in call.request.content
+
+
+@every_method
+async def test_file_that_is_read_once_is_not_resent(
+    case: Case, api: respx.MockRouter
+) -> None:
+    class Stream:
+        def __init__(self) -> None:
+            self.read = BytesIO(PDF).read
+
+    route = api.post(case.path).respond(429)
+    with pytest.raises(RateLimitError):
+        await case.call(file={"file": Stream()})
+    assert route.call_count == 1
+    assert PDF in route.calls.last.request.content
+
+    # Nothing was read if there was no connection
+    route.mock(side_effect=httpx.ConnectError("refused"))
+    with pytest.raises(APIConnectionError):
+        await case.call(file={"file": Stream()})
+    assert route.call_count == 1 + 4
