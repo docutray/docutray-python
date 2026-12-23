@@ -32,8 +32,6 @@ _UPLOAD_FIELD_NAME = "image"
 # Bytes needed to tell the supported content types apart
 _SNIFF_BYTES = 12
 
-_STREAM_CHUNK_SIZE = 64 * 1024
-
 _DEFAULT_EXTENSIONS = {
     CONTENT_TYPE_PDF: ".pdf",
     CONTENT_TYPE_JPEG: ".jpg",
@@ -107,9 +105,14 @@ class _BufferedStream(BytesIO):
 def _is_stream(file: Any) -> bool:
     """Whether a file object is a pipe, a socket or a terminal."""
     try:
-        return not stat.S_ISREG(os.fstat(file.fileno()).st_mode)
+        descriptor = file.fileno()
     except (AttributeError, OSError):
         return False
+    try:
+        return not stat.S_ISREG(os.fstat(descriptor).st_mode)
+    except OSError:
+        # On Windows, the descriptor of a socket is not a file descriptor
+        return True
 
 
 def read_stream(file: Any) -> Any:
@@ -123,7 +126,8 @@ def read_stream(file: Any) -> Any:
     if not _is_stream(file):
         return file
     chunks = []
-    while chunk := file.read(_STREAM_CHUNK_SIZE):
+    # Without a size: a download that was cut raises an error only in this case
+    while chunk := file.read():
         chunks.append(chunk)
     if chunk is None:
         raise ValueError(

@@ -1983,13 +1983,12 @@ class AsyncSplitWithRawResponse:
         document_metadata: dict[str, Any] | None = None,
     ) -> RawResponse[SplitStatus]:
         """Start a split and return the raw HTTP response."""
-        from ._files import read_stream_async
-        from .resources.split import SPLIT_PATH, _create_request
+        from .resources.split import SPLIT_PATH, _create_request_async
 
         response = await self._split._client._post_billable(
             SPLIT_PATH,
-            **_create_request(
-                file=await read_stream_async(file),
+            **await _create_request_async(
+                file=file,
                 url=url,
                 file_base64=file_base64,
                 content_type=content_type,

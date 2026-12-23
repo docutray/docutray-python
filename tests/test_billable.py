@@ -10,8 +10,10 @@ import socket
 import struct
 import threading
 from collections.abc import Callable, Iterator
+from http.client import IncompleteRead
 from io import BytesIO
 from typing import Any
+from urllib.request import urlopen
 
 import httpx
 import pytest
@@ -548,3 +550,58 @@ async def test_reading_a_pipe_does_not_block_the_event_loop(
         with pytest.raises(RateLimitError):
             await call
     assert PDF in route.calls.last.request.content
+
+
+@every_method
+async def test_download_that_was_cut_is_not_sent(
+    case: Case, api: respx.MockRouter
+) -> None:
+    route = api.post(case.path).respond(200, json={})
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def answer() -> None:
+            connection, _ = server.accept()
+            with connection:
+                connection.recv(65536)
+                connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n")
+                connection.sendall(b"%PDF-1.7")
+
+        thread = threading.Thread(target=answer)
+        thread.start()
+        with urlopen(f"http://127.0.0.1:{server.getsockname()[1]}") as download:
+            with pytest.raises(IncompleteRead):
+                await case.call(file={"file": download})
+        thread.join()
+    assert route.call_count == 0
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("raw", [False, True])
+@pytest.mark.parametrize(
+    ("resource", "method", "arguments"),
+    [
+        ("identify", "run", {"document_type_code_options": []}),
+        ("identify", "run_async", {"document_type_code_options": []}),
+        ("split", "create", {"document_type_code_options": ["otro"]}),
+        (
+            "split",
+            "create",
+            {"document_type_code_options": OPTIONS, "document_metadata": {"a": {}}},
+        ),
+        ("steps", "run_async", {"step_id": "s", "document_metadata": {"a": {}}}),
+    ],
+)
+async def test_invalid_arguments_do_not_consume_a_pipe(
+    resource: str, method: str, arguments: dict[str, Any], raw: bool, is_async: bool
+) -> None:
+    client: Any = (AsyncClient if is_async else Client)(api_key="test")
+    target = getattr(_Raw(client) if raw else client, resource)
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb") as pipe:
+        with os.fdopen(write_fd, "wb") as writer:
+            writer.write(PDF)
+        with pytest.raises(ValueError):
+            result = getattr(target, method)(file=pipe, **arguments)
+            if inspect.isawaitable(result):
+                await result
+        assert pipe.read() == PDF

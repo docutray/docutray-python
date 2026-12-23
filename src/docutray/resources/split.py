@@ -56,6 +56,17 @@ def _check_candidates(codes: list[str]) -> list[str]:
     return codes
 
 
+def _check_arguments(
+    file: FileInput | None,
+    document_type_code_options: list[str],
+    document_metadata: dict[str, Any] | None,
+) -> list[str]:
+    """Check the arguments and return the candidates without duplicates."""
+    if file is not None and document_metadata:
+        check_flat_metadata(document_metadata)
+    return _check_candidates(document_type_code_options)
+
+
 def _create_request(
     *,
     file: FileInput | None,
@@ -66,10 +77,10 @@ def _create_request(
     document_metadata: dict[str, Any] | None,
 ) -> dict[str, Any]:
     """Keyword arguments for ``_post_billable(SPLIT_PATH, ...)``."""
-    document_type_code_options = _check_candidates(document_type_code_options)
+    document_type_code_options = _check_arguments(
+        file, document_type_code_options, document_metadata
+    )
     if file is not None:
-        if document_metadata:
-            check_flat_metadata(document_metadata)
         upload = prepare_file_upload(file, content_type=content_type)
         data: dict[str, Any] = {
             "image_content_type": upload.content_type,
@@ -88,6 +99,26 @@ def _create_request(
     if document_metadata:
         body["document_metadata"] = document_metadata
     return {"json": body}
+
+
+async def _create_request_async(
+    *,
+    file: FileInput | None,
+    document_type_code_options: list[str],
+    document_metadata: dict[str, Any] | None,
+    **source: str | None,
+) -> dict[str, Any]:
+    """Like ``_create_request()``, reading a pipe without blocking the event loop."""
+    # Before reading: a pipe can only be read once
+    _check_arguments(file, document_type_code_options, document_metadata)
+    return _create_request(
+        file=await read_stream_async(file),
+        document_type_code_options=document_type_code_options,
+        document_metadata=document_metadata,
+        url=source["url"],
+        file_base64=source["file_base64"],
+        content_type=source["content_type"],
+    )
 
 
 class Split:
@@ -237,8 +268,8 @@ class AsyncSplit:
         """Start a split. See :meth:`Split.create`."""
         response = await self._client._post_billable(
             SPLIT_PATH,
-            **_create_request(
-                file=await read_stream_async(file),
+            **await _create_request_async(
+                file=file,
                 url=url,
                 file_base64=file_base64,
                 content_type=content_type,
