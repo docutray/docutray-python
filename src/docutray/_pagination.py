@@ -207,7 +207,7 @@ class AsyncPage(Generic[T]):
             The next page of results.
 
         Raises:
-            StopIteration: If there are no more pages.
+            RuntimeError: If there are no more pages.
         """
         if not self.has_next_page():
             raise StopIteration("No more pages")
