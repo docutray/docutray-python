@@ -11,6 +11,7 @@ Output:
     docs/api/index.md - Module overview
     docs/api/client.md - Client and AsyncClient documentation
     docs/api/exceptions.md - Exception hierarchy documentation
+    docs/api/responses.md - Page, AsyncPage and RawResponse documentation
     docs/api/resources/*.md - Resource class documentation
     docs/api/types/*.md - Type definition documentation
 """
@@ -235,7 +236,7 @@ def format_method_doc(method: griffe.Function) -> str:
     return "\n".join(lines)
 
 
-def format_class_doc(cls: griffe.Class) -> str:
+def format_class_doc(cls: griffe.Class, *, constructor: bool = True) -> str:
     """Format a class's documentation as Markdown."""
     lines = []
 
@@ -254,7 +255,11 @@ def format_class_doc(cls: griffe.Class) -> str:
     # Constructor: its arguments are described in the class or in __init__
     init_method = cls.members.get("__init__")
     # (resources, which take the client, come from its properties instead)
-    if isinstance(init_method, griffe.Function) and "client" not in init_method.parameters:
+    if (
+        constructor
+        and isinstance(init_method, griffe.Function)
+        and "client" not in init_method.parameters
+    ):
         args = ""
         for docstring in (cls.docstring, init_method.docstring):
             if docstring and not args:
@@ -320,6 +325,12 @@ The main entry points for the SDK:
 Error handling classes:
 
 - [Exception Hierarchy](exceptions.md)
+
+### Pages and raw responses
+
+- [`Page`](responses.md#page) - What `list()` returns
+- [`AsyncPage`](responses.md#asyncpage) - What `list()` returns with `AsyncClient`
+- [`RawResponse`](responses.md#rawresponse) - What the `with_raw_response` methods return
 
 ### Helpers
 
@@ -482,6 +493,19 @@ def generate_types_doc(module: griffe.Module, type_name: str) -> str:
     return "\n".join(lines)
 
 
+def generate_responses_doc(package: griffe.Module) -> str:
+    """Generate documentation for what list() and with_raw_response return."""
+    lines = [
+        "# Pages and raw responses\n",
+        "`list()` methods return a `Page`, or an `AsyncPage` with `AsyncClient`. "
+        "`with_raw_response` methods return a `RawResponse`.\n",
+    ]
+    for path in ("_pagination.Page", "_pagination.AsyncPage", "_response.RawResponse"):
+        # The SDK creates them: their constructors are internal
+        lines.append(format_class_doc(package[path], constructor=False))
+    return "\n".join(lines)
+
+
 def generate_helpers_doc(module: griffe.Module, title: str) -> str:
     """Generate documentation for a helper module: constants, functions, classes.
 
@@ -569,6 +593,10 @@ def main(docs_path: Path | None = None) -> None:
         if isinstance(exc_module, griffe.Module):
             (docs_path / "exceptions.md").write_text(generate_exceptions_doc(exc_module))
             print("  Generated exceptions.md")
+
+    # Generate the documentation of pages and raw responses
+    (docs_path / "responses.md").write_text(generate_responses_doc(package))
+    print("  Generated responses.md")
 
     # Generate the crop helpers of docutray.split
     if "split" in package.members:

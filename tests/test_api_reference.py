@@ -72,6 +72,19 @@ def test_examples_can_be_copied(pages: dict[str, str]) -> None:
         compile(example, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
 
 
+def test_pages_and_raw_responses(pages: dict[str, str]) -> None:
+    page = pages["responses.md"]
+    for name in ("Page", "AsyncPage", "RawResponse"):
+        section = _section(page, name)
+        assert "**Constructor:**" not in section
+        members = [
+            member for member in vars(getattr(docutray, name)) if member[0] != "_"
+        ]
+        assert len(members) > 5
+        for member in members:
+            assert re.search(rf"^(#### |- )`{member}`", section, re.M), member
+
+
 def test_every_exception_is_documented(pages: dict[str, str]) -> None:
     page = pages["exceptions.md"]
     tree = page.split("```", 2)[1]
