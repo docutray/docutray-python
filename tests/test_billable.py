@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import json
+import os
 import socket
 import struct
 import threading
 from collections.abc import Callable, Iterator
+from http.client import IncompleteRead
+from io import BytesIO
 from typing import Any
+from urllib.request import urlopen
 
 import httpx
 import pytest
@@ -21,6 +26,7 @@ from docutray import (
     AsyncClient,
     Client,
     QuotaExceededError,
+    RateLimitError,
 )
 
 BASE_URL = "https://api.test.docutray.com"
@@ -454,3 +460,148 @@ def test_split_metadata_matches_the_detected_type(api: respx.MockRouter) -> None
     body = route.calls[0].request.content
     assert b'name="image_content_type"\r\n\r\nimage/gif' in body
     assert json.dumps(OPTIONS).encode() in body
+
+
+@every_method
+@pytest.mark.parametrize("status", [429, 503])
+async def test_retry_sends_the_whole_document(
+    case: Case, api: respx.MockRouter, status: int
+) -> None:
+    route = api.post(case.path).respond(status)
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(write_fd, "wb") as writer:
+        writer.write(PDF)
+    with os.fdopen(read_fd, "rb") as pipe, pytest.raises(APIError):
+        await case.call(file={"file": pipe})
+
+    assert route.call_count == 4
+    for call in route.calls:
+        assert PDF in call.request.content
+        assert b"application/pdf" in call.request.content
+
+
+@every_method
+async def test_file_that_is_read_once_is_not_resent(
+    case: Case, api: respx.MockRouter
+) -> None:
+    class Stream:
+        def __init__(self) -> None:
+            self.read = BytesIO(PDF).read
+
+    route = api.post(case.path).respond(429)
+    with pytest.raises(RateLimitError):
+        await case.call(file={"file": Stream()})
+    assert route.call_count == 1
+    assert PDF in route.calls.last.request.content
+
+
+@every_method
+async def test_refused_connection_does_not_resend_an_empty_document(
+    case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With a real closed port: old httpx versions read the file before connecting."""
+
+    class Stream:
+        def __init__(self) -> None:
+            self.read = BytesIO(PDF).read
+
+    delays: list[int] = []
+    monkeypatch.setattr(
+        "docutray._http.calculate_delay", lambda *_args: delays.append(1) or 0.0
+    )
+    with socket.socket() as reserved:
+        reserved.bind(("127.0.0.1", 0))
+        base_url = f"http://127.0.0.1:{reserved.getsockname()[1]}"
+        with pytest.raises(APIConnectionError):
+            await case.call(base_url, file={"file": Stream()})
+        assert delays == []
+        with pytest.raises(APIConnectionError):
+            await case.call(base_url, file={"file": BytesIO(PDF)})
+        assert len(delays) == 3
+
+
+@every_method
+@pytest.mark.parametrize("sent", [b"", PDF])
+async def test_non_blocking_pipe_without_an_end_is_rejected(
+    case: Case, api: respx.MockRouter, sent: bytes
+) -> None:
+    route = api.post(case.path).respond(200, json={})
+    read_fd, write_fd = os.pipe()
+    os.set_blocking(read_fd, False)
+    with os.fdopen(read_fd, "rb") as pipe, os.fdopen(write_fd, "wb", 0) as writer:
+        writer.write(sent)
+        with pytest.raises(ValueError, match="non-blocking"):
+            await case.call(file={"file": pipe})
+    assert route.call_count == 0
+
+
+@pytest.mark.parametrize("case", [case for case in CASES if case.values[0].is_async])
+async def test_reading_a_pipe_does_not_block_the_event_loop(
+    case: Case, api: respx.MockRouter
+) -> None:
+    route = api.post(case.path).respond(429)
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb") as pipe:
+        call = asyncio.create_task(case.call(file={"file": pipe}, max_retries=0))
+        # The pipe only ends if the loop goes on while it is read
+        await asyncio.sleep(0.02)
+        with os.fdopen(write_fd, "wb") as writer:
+            writer.write(PDF)
+        with pytest.raises(RateLimitError):
+            await call
+    assert PDF in route.calls.last.request.content
+
+
+@every_method
+async def test_download_that_was_cut_is_not_sent(
+    case: Case, api: respx.MockRouter
+) -> None:
+    route = api.post(case.path).respond(200, json={})
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def answer() -> None:
+            connection, _ = server.accept()
+            with connection:
+                connection.recv(65536)
+                connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n")
+                connection.sendall(b"%PDF-1.7")
+
+        thread = threading.Thread(target=answer)
+        thread.start()
+        with urlopen(f"http://127.0.0.1:{server.getsockname()[1]}") as download:
+            with pytest.raises(IncompleteRead):
+                await case.call(file={"file": download})
+        thread.join()
+    assert route.call_count == 0
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("raw", [False, True])
+@pytest.mark.parametrize(
+    ("resource", "method", "arguments"),
+    [
+        ("identify", "run", {"document_type_code_options": []}),
+        ("identify", "run_async", {"document_type_code_options": []}),
+        ("split", "create", {"document_type_code_options": ["otro"]}),
+        (
+            "split",
+            "create",
+            {"document_type_code_options": OPTIONS, "document_metadata": {"a": {}}},
+        ),
+        ("steps", "run_async", {"step_id": "s", "document_metadata": {"a": {}}}),
+    ],
+)
+async def test_invalid_arguments_do_not_consume_a_pipe(
+    resource: str, method: str, arguments: dict[str, Any], raw: bool, is_async: bool
+) -> None:
+    client: Any = (AsyncClient if is_async else Client)(api_key="test")
+    target = getattr(_Raw(client) if raw else client, resource)
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb") as pipe:
+        with os.fdopen(write_fd, "wb") as writer:
+            writer.write(PDF)
+        with pytest.raises(ValueError):
+            result = getattr(target, method)(file=pipe, **arguments)
+            if inspect.isawaitable(result):
+                await result
+        assert pipe.read() == PDF

@@ -192,6 +192,35 @@ class TestContentTypeDetection:
         # A Path is not read to detect its type
         assert prepare_file_upload(path).content_type == "image/jpeg"
 
+    @pytest.mark.parametrize("name", [r"C:\folder\a.pdf", "/folder/a.pdf", "a.pdf"])
+    def test_local_folders_are_not_sent(self, name: str) -> None:
+        file = BytesIO(b"%PDF-1.7")
+        file.name = name
+
+        assert prepare_file_upload(file).files["image"][0] == "a.pdf"
+
+    def test_socket_on_windows_is_read_into_memory(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """There, os.fstat() fails with the descriptor of a socket."""
+
+        class Socket:
+            def __init__(self) -> None:
+                self.read = BytesIO(b"%PDF-1.7").read
+
+            def fileno(self) -> int:
+                return 1234
+
+        def fstat(_descriptor: int) -> None:
+            raise OSError("Bad file descriptor")
+
+        monkeypatch.setattr("docutray._files.os.fstat", fstat)
+
+        sent = prepare_file_upload(Socket()).files["image"][1]  # type: ignore[arg-type]
+
+        assert isinstance(sent, BytesIO)
+        assert sent.read() == b"%PDF-1.7"
+
     def test_position_is_kept(self) -> None:
         file = BytesIO(b"%PDF-1.7")
         file.seek(3)

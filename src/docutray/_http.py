@@ -23,6 +23,7 @@ from ._exceptions import (
     APITimeoutError,
     raise_for_status,
 )
+from ._files import can_rewind
 from ._version import __version__
 
 # Configure logger
@@ -153,6 +154,11 @@ def _is_retryable_status(
     return should_retry(attempt, config, status_code=status_code)
 
 
+def _can_resend(files: dict[str, tuple[str, Any, str]] | None) -> bool:
+    """Whether the files of a request can be read again to send it again."""
+    return all(can_rewind(file) for _, file, _ in (files or {}).values())
+
+
 def _connection_error(error: httpx.RequestError, billable: bool) -> APIConnectionError:
     """Convert an httpx error to the SDK's.
 
@@ -272,6 +278,7 @@ class SyncHTTPClient:
         client = self._ensure_client()
         last_exception: Exception | None = None
         logging_enabled = _is_logging_enabled()
+        can_resend = _can_resend(kwargs.get("files"))
         retry_config = (
             self._retry_config
             if max_retries is None
@@ -287,7 +294,7 @@ class SyncHTTPClient:
                     status_code = response.status_code
 
                     # Check if we should retry
-                    if _is_retryable_status(
+                    if can_resend and _is_retryable_status(
                         attempt, retry_config, status_code, billable
                     ):
                         retry_after = _get_retry_after(response)
@@ -314,7 +321,9 @@ class SyncHTTPClient:
             except httpx.TimeoutException as e:
                 last_exception = _connection_error(e, billable)
 
-                if should_retry(attempt, retry_config, exception=last_exception):
+                if can_resend and should_retry(
+                    attempt, retry_config, exception=last_exception
+                ):
                     delay = calculate_delay(attempt, retry_config)
 
                     if logging_enabled:
@@ -333,7 +342,9 @@ class SyncHTTPClient:
             except httpx.RequestError as e:
                 last_exception = _connection_error(e, billable)
 
-                if should_retry(attempt, retry_config, exception=last_exception):
+                if can_resend and should_retry(
+                    attempt, retry_config, exception=last_exception
+                ):
                     delay = calculate_delay(attempt, retry_config)
 
                     if logging_enabled:
@@ -436,6 +447,7 @@ class AsyncHTTPClient:
         client = self._ensure_client()
         last_exception: Exception | None = None
         logging_enabled = _is_logging_enabled()
+        can_resend = _can_resend(kwargs.get("files"))
         retry_config = (
             self._retry_config
             if max_retries is None
@@ -451,7 +463,7 @@ class AsyncHTTPClient:
                     status_code = response.status_code
 
                     # Check if we should retry
-                    if _is_retryable_status(
+                    if can_resend and _is_retryable_status(
                         attempt, retry_config, status_code, billable
                     ):
                         retry_after = _get_retry_after(response)
@@ -478,7 +490,9 @@ class AsyncHTTPClient:
             except httpx.TimeoutException as e:
                 last_exception = _connection_error(e, billable)
 
-                if should_retry(attempt, retry_config, exception=last_exception):
+                if can_resend and should_retry(
+                    attempt, retry_config, exception=last_exception
+                ):
                     delay = calculate_delay(attempt, retry_config)
 
                     if logging_enabled:
@@ -497,7 +511,9 @@ class AsyncHTTPClient:
             except httpx.RequestError as e:
                 last_exception = _connection_error(e, billable)
 
-                if should_retry(attempt, retry_config, exception=last_exception):
+                if can_resend and should_retry(
+                    attempt, retry_config, exception=last_exception
+                ):
                     delay = calculate_delay(attempt, retry_config)
 
                     if logging_enabled:

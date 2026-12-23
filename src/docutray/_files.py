@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import mimetypes
+import os
+import re
+import stat
 from io import BytesIO
 from pathlib import Path
 from typing import IO, Any
@@ -83,6 +87,65 @@ def sniff_content_type(data: bytes) -> str | None:
     return None
 
 
+def can_rewind(file: Any) -> bool:
+    """Whether a file object can be read again from the start."""
+    try:
+        file.seek(file.tell())
+    except (AttributeError, OSError, ValueError):
+        return False
+    return True
+
+
+class _BufferedStream(BytesIO):
+    """The contents of a stream, with the name of its file object."""
+
+    name: Any = None
+
+
+def _is_stream(file: Any) -> bool:
+    """Whether a file object is a pipe, a socket or a terminal."""
+    try:
+        descriptor = file.fileno()
+    except (AttributeError, OSError):
+        return False
+    try:
+        return not stat.S_ISREG(os.fstat(descriptor).st_mode)
+    except OSError:
+        # On Windows, the descriptor of a socket is not a file descriptor
+        return True
+
+
+def read_stream(file: Any) -> Any:
+    """Read a pipe or a socket into memory; return any other input unchanged.
+
+    httpx takes the size of a file from its descriptor, which is 0 in a pipe.
+
+    Raises:
+        ValueError: If the stream is non-blocking and has no data yet.
+    """
+    if not _is_stream(file):
+        return file
+    chunks = []
+    # Without a size: a download that was cut raises an error only in this case
+    while chunk := file.read():
+        chunks.append(chunk)
+    if chunk is None:
+        raise ValueError(
+            "The file is a non-blocking stream that has not ended and has no data "
+            "available. Read it to the end and pass the bytes."
+        )
+    stream = _BufferedStream(b"".join(chunks))
+    stream.name = getattr(file, "name", None)
+    return stream
+
+
+async def read_stream_async(file: Any) -> Any:
+    """Like ``read_stream()``, without blocking the event loop."""
+    if not _is_stream(file):
+        return file
+    return await asyncio.to_thread(read_stream, file)
+
+
 def _peek(file: IO[bytes]) -> bytes:
     """Read the first bytes of a file object, leaving its position unchanged.
 
@@ -141,6 +204,9 @@ def prepare_file_upload(
         - The object will be read during the request (consumed)
         - The SDK does not close user-provided file objects
         - File position is not reset after reading
+        - A pipe or a socket is read into memory
+        - Other objects that cannot seek are sent in parts, and only once: the
+          request is not retried
 
     Args:
         file: File input - Path, bytes, or file-like object.
@@ -171,13 +237,14 @@ def prepare_file_upload(
         )
     else:
         # Assume file-like object (BinaryIO)
-        file_obj = file
+        file_obj = read_stream(file)
         file_name_attr = getattr(file, "name", None)
         name = filename or (file_name_attr if isinstance(file_name_attr, str) else None)
-        if name and "/" in name:
-            name = name.rsplit("/", 1)[-1]
+        if name:
+            # The local folders are not sent
+            name = re.split(r"[/\\]", name)[-1]
         detected_filename, detected_content_type = _describe(
-            name, b"" if content_type else _peek(file)
+            name, b"" if content_type else _peek(file_obj)
         )
 
     # Use provided overrides
@@ -186,6 +253,21 @@ def prepare_file_upload(
 
     files = {_UPLOAD_FIELD_NAME: (final_filename, file_obj, final_content_type)}
     return FileUpload(files=files, content_type=final_content_type)
+
+
+def check_flat_metadata(metadata: dict[str, Any]) -> None:
+    """With a file upload (multipart) the API accepts only primitive values."""
+    nested = [
+        key
+        for key, value in metadata.items()
+        if value is not None and not isinstance(value, str | int | float | bool)
+    ]
+    if nested:
+        raise ValueError(
+            "With file=, document_metadata values must be strings, numbers, "
+            f"booleans or None (nested: {', '.join(nested)}). Send nested "
+            "metadata with url= or file_base64=."
+        )
 
 
 def prepare_url_upload(
