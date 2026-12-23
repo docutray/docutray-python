@@ -207,7 +207,8 @@ class Identify:
 
         Example:
             >>> response = client.identify.with_raw_response.run(
-            ...     file=Path("document.pdf")
+            ...     file=Path("document.pdf"),
+            ...     document_type_code_options=["invoice", "receipt"],
             ... )
             >>> print(response.status_code)
             >>> print(response.headers)
@@ -379,7 +380,8 @@ class AsyncIdentify:
 
         Example:
             >>> response = await client.identify.with_raw_response.run(
-            ...     file=Path("document.pdf")
+            ...     file=Path("document.pdf"),
+            ...     document_type_code_options=["invoice", "receipt"],
             ... )
             >>> print(response.status_code)
             >>> result = response.parse()

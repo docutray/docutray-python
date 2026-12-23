@@ -4,8 +4,8 @@ requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.11' and python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version < '3.11' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.11' and platform_python_implementation == 'PyPy'",
+    "python_full_version < '3.11' and platform_python_implementation != 'PyPy'",
     "python_full_version < '3.11' and platform_python_implementation == 'PyPy'",
 ]
 
@@ -372,6 +372,7 @@ split = [
 [package.dev-dependencies]
 dev = [
     { name = "cryptography" },
+    { name = "griffe" },
     { name = "mypy" },
     { name = "pillow", version = "12.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pillow", version = "13.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
@@ -401,6 +402,7 @@ provides-extras = ["docs", "split"]
 [package.metadata.requires-dev]
 dev = [
     { name = "cryptography", specifier = ">=41.0" },
+    { name = "griffe", specifier = ">=1.0" },
     { name = "mypy", specifier = ">=1.8" },
     { name = "pillow", specifier = ">=10.0" },
     { name = "pypdf", specifier = ">=4.0" },

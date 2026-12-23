@@ -51,6 +51,31 @@ The generated documentation SHALL include code examples from docstring Example s
 - **WHEN** a method has an Example section in its docstring
 - **THEN** the generated Markdown includes the example in a Python code block
 
+#### Scenario: Example can be copied
+- **WHEN** an example uses interactive prompts (`>>>` and `...`)
+- **THEN** the generated code block has no prompts and is valid Python
+
+### Requirement: Documents client configuration
+The generator SHALL document the constructor of `Client` and `AsyncClient` with its signature and arguments.
+
+#### Scenario: Constructor arguments
+- **WHEN** the client page is generated
+- **THEN** it lists `api_key`, `base_url`, `timeout` and `max_retries` with their descriptions
+
+### Requirement: Arguments as a list
+The generator SHALL write each argument and each raised exception as one item of a Markdown list.
+
+#### Scenario: Several arguments
+- **WHEN** a method has more than one argument in its docstring
+- **THEN** each argument is a separate list item
+
+### Requirement: Documents every exception
+The generator SHALL take the exceptions and their hierarchy from the source code, not from a fixed list.
+
+#### Scenario: New exception
+- **WHEN** a public exception class is added to the SDK
+- **THEN** it appears in the exceptions page and in its hierarchy
+
 ### Requirement: Cross-references types
 The generator SHALL link type annotations to their documentation where available.
 
