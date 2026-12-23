@@ -20,6 +20,15 @@ DEFAULT_TIMEOUT = httpx.Timeout(
     pool=10.0,  # Time waiting for connection from pool
 )
 
+# Default for the requests that answer with the result of the document
+# (``convert.run()`` and ``identify.run()``)
+DEFAULT_SYNC_TIMEOUT = httpx.Timeout(
+    connect=5.0,
+    read=600.0,
+    write=60.0,
+    pool=10.0,
+)
+
 # For backward compatibility
 DEFAULT_TIMEOUT_SECONDS = 60.0
 
@@ -33,6 +42,10 @@ JITTER_MAX = 0.5  # 50% of delay
 
 # HTTP status codes that should trigger a retry
 RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+
+# The same, for requests that start billable work: only the codes that the API
+# answers before it starts the work
+BILLABLE_RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 503})
 
 
 @dataclass(frozen=True)

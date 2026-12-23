@@ -11,6 +11,7 @@ from ._constants import (
     DEFAULT_BASE_URL,
     DEFAULT_MAX_RETRIES,
     DEFAULT_RETRY_CONFIG,
+    DEFAULT_SYNC_TIMEOUT,
     DEFAULT_TIMEOUT,
 )
 from ._exceptions import make_authentication_error
@@ -36,9 +37,12 @@ class BaseClient(ABC):
                 reads from DOCUTRAY_API_KEY environment variable.
             base_url: The base URL for API requests.
             timeout: Request timeout configuration. Can be a single float
-                (seconds) or an httpx.Timeout for granular control.
+                (seconds) or an httpx.Timeout for granular control. It applies
+                to every method. The default waits 60 seconds for a response,
+                and 600 in ``convert.run()`` and ``identify.run()``.
             max_retries: Maximum number of retry attempts for failed requests.
-                Defaults to 2.
+                Defaults to 2. Requests that start billable work are retried
+                only when the server did not start it.
 
         Raises:
             AuthenticationError: If no API key is provided or found.
@@ -52,6 +56,7 @@ class BaseClient(ABC):
 
         self._api_key = resolved_api_key
         self._base_url = base_url if base_url is not None else DEFAULT_BASE_URL
+        self._has_explicit_timeout = timeout is not None
         self._timeout = timeout if timeout is not None else DEFAULT_TIMEOUT
         self._max_retries = (
             max_retries if max_retries is not None else DEFAULT_MAX_RETRIES
@@ -119,6 +124,42 @@ class BaseClient(ABC):
 
         return self._http.request(method, path, max_retries=max_retries, **kwargs)
 
+    def _post_billable(
+        self,
+        path: str,
+        *,
+        sync: bool = False,
+        json: dict[str, Any] | None = None,
+        files: dict[str, Any] | None = None,
+        data: dict[str, Any] | None = None,
+    ) -> httpx.Response:
+        """Send a document to be processed, which is billed.
+
+        It is retried only when the server did not start the work.
+
+        Args:
+            path: API endpoint path.
+            sync: Whether the response carries the result of the document. If
+                so, and the client has no explicit timeout, it waits longer.
+            json: JSON body for the request.
+            files: Files for multipart upload.
+            data: Form data for multipart requests.
+
+        Returns:
+            The HTTP response.
+        """
+        kwargs: dict[str, Any] = {}
+        if files:
+            kwargs["files"] = files
+            if data:
+                kwargs["data"] = data
+        elif json is not None:
+            kwargs["json"] = json
+        if sync and not self._has_explicit_timeout:
+            kwargs["timeout"] = DEFAULT_SYNC_TIMEOUT
+
+        return self._http.request("POST", path, billable=True, **kwargs)
+
     def close(self) -> None:
         """Close the client and release resources."""
         if self._http_client is not None:
@@ -166,9 +207,12 @@ class BaseAsyncClient(ABC):
                 reads from DOCUTRAY_API_KEY environment variable.
             base_url: The base URL for API requests.
             timeout: Request timeout configuration. Can be a single float
-                (seconds) or an httpx.Timeout for granular control.
+                (seconds) or an httpx.Timeout for granular control. It applies
+                to every method. The default waits 60 seconds for a response,
+                and 600 in ``convert.run()`` and ``identify.run()``.
             max_retries: Maximum number of retry attempts for failed requests.
-                Defaults to 2.
+                Defaults to 2. Requests that start billable work are retried
+                only when the server did not start it.
 
         Raises:
             AuthenticationError: If no API key is provided or found.
@@ -182,6 +226,7 @@ class BaseAsyncClient(ABC):
 
         self._api_key = resolved_api_key
         self._base_url = base_url if base_url is not None else DEFAULT_BASE_URL
+        self._has_explicit_timeout = timeout is not None
         self._timeout = timeout if timeout is not None else DEFAULT_TIMEOUT
         self._max_retries = (
             max_retries if max_retries is not None else DEFAULT_MAX_RETRIES
@@ -248,6 +293,42 @@ class BaseAsyncClient(ABC):
             kwargs["json"] = json
 
         return await self._http.request(method, path, max_retries=max_retries, **kwargs)
+
+    async def _post_billable(
+        self,
+        path: str,
+        *,
+        sync: bool = False,
+        json: dict[str, Any] | None = None,
+        files: dict[str, Any] | None = None,
+        data: dict[str, Any] | None = None,
+    ) -> httpx.Response:
+        """Send a document to be processed, which is billed.
+
+        It is retried only when the server did not start the work.
+
+        Args:
+            path: API endpoint path.
+            sync: Whether the response carries the result of the document. If
+                so, and the client has no explicit timeout, it waits longer.
+            json: JSON body for the request.
+            files: Files for multipart upload.
+            data: Form data for multipart requests.
+
+        Returns:
+            The HTTP response.
+        """
+        kwargs: dict[str, Any] = {}
+        if files:
+            kwargs["files"] = files
+            if data:
+                kwargs["data"] = data
+        elif json is not None:
+            kwargs["json"] = json
+        if sync and not self._has_explicit_timeout:
+            kwargs["timeout"] = DEFAULT_SYNC_TIMEOUT
+
+        return await self._http.request("POST", path, billable=True, **kwargs)
 
     async def close(self) -> None:
         """Close the client and release resources."""

@@ -75,11 +75,11 @@ The test suite SHALL include tests for async HTTP request methods.
 - **THEN** the test verifies the response is returned correctly
 
 #### Scenario: Async retry on 500
-- **WHEN** an async request receives 500 errors followed by success
+- **WHEN** an async request that does not start billable work receives 500 errors followed by success
 - **THEN** the test verifies retry logic works with exponential backoff
 
 #### Scenario: Async timeout handling
-- **WHEN** an async request times out
+- **WHEN** an async request that does not start billable work times out
 - **THEN** the test verifies APITimeoutError is raised with should_retry=True
 
 ### Requirement: Coverage threshold

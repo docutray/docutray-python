@@ -9,7 +9,13 @@ from pathlib import Path
 from typing import IO, Any
 
 from ._types import (
+    CONTENT_TYPE_BMP,
+    CONTENT_TYPE_GIF,
+    CONTENT_TYPE_JPEG,
     CONTENT_TYPE_PDF,
+    CONTENT_TYPE_PNG,
+    CONTENT_TYPE_TIFF,
+    CONTENT_TYPE_WEBP,
     EXTENSION_TO_CONTENT_TYPE,
     FileInput,
 )
@@ -18,6 +24,19 @@ from ._types import (
 # regardless of whether the document is an actual image or a PDF. This naming
 # convention is part of the API specification.
 _UPLOAD_FIELD_NAME = "image"
+
+# Bytes needed to tell the supported content types apart
+_SNIFF_BYTES = 12
+
+_DEFAULT_EXTENSIONS = {
+    CONTENT_TYPE_PDF: ".pdf",
+    CONTENT_TYPE_JPEG: ".jpg",
+    CONTENT_TYPE_PNG: ".png",
+    CONTENT_TYPE_GIF: ".gif",
+    CONTENT_TYPE_BMP: ".bmp",
+    CONTENT_TYPE_WEBP: ".webp",
+    CONTENT_TYPE_TIFF: ".tiff",
+}
 
 
 def detect_content_type(path: Path) -> str:
@@ -36,6 +55,60 @@ def detect_content_type(path: Path) -> str:
     # Fall back to mimetypes library
     mime_type, _ = mimetypes.guess_type(str(path))
     return mime_type or "application/octet-stream"
+
+
+def sniff_content_type(data: bytes) -> str | None:
+    """Detect a supported content type from the first bytes of a file.
+
+    Args:
+        data: The file contents, or at least its first 12 bytes.
+
+    Returns:
+        The content type, or None if it is not a supported one.
+    """
+    if data.startswith(b"%PDF-"):
+        return CONTENT_TYPE_PDF
+    if data.startswith(b"\x89PNG"):
+        return CONTENT_TYPE_PNG
+    if data.startswith(b"\xff\xd8\xff"):
+        return CONTENT_TYPE_JPEG
+    if data.startswith(b"GIF8"):
+        return CONTENT_TYPE_GIF
+    if data.startswith(b"BM"):
+        return CONTENT_TYPE_BMP
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return CONTENT_TYPE_WEBP
+    if data[:4] in (b"II*\x00", b"MM\x00*"):
+        return CONTENT_TYPE_TIFF
+    return None
+
+
+def _peek(file: IO[bytes]) -> bytes:
+    """Read the first bytes of a file object, leaving its position unchanged.
+
+    Returns no bytes when the object cannot go back.
+    """
+    try:
+        position = file.tell()
+        file.seek(0)
+        try:
+            head = file.read(_SNIFF_BYTES)
+        finally:
+            file.seek(position)
+    except (AttributeError, OSError, ValueError):
+        return b""
+    return head if isinstance(head, bytes) else b""
+
+
+def _describe(name: str | None, head: bytes) -> tuple[str, str]:
+    """Choose the filename and content type of a file without a content type."""
+    detected = sniff_content_type(head)
+    if name:
+        by_extension = EXTENSION_TO_CONTENT_TYPE.get(Path(name).suffix.lower())
+        return name, detected or by_extension or CONTENT_TYPE_PDF
+    if detected is None:
+        return "document", CONTENT_TYPE_PDF
+    return f"document{_DEFAULT_EXTENSIONS[detected]}", detected
 
 
 class FileUpload:
@@ -71,8 +144,12 @@ def prepare_file_upload(
 
     Args:
         file: File input - Path, bytes, or file-like object.
-        content_type: Content type override. Auto-detected if not provided.
-        filename: Filename override. Auto-detected from Path if not provided.
+        content_type: Content type override. If not provided, a Path uses its
+            extension. Bytes and file-like objects use their first bytes or, if
+            those are not of a known type, the extension of the filename.
+            ``application/pdf`` if both are unknown.
+        filename: Filename override. If not provided, it is the name of the Path
+            or file object, or ``document`` with the extension of the detected type.
 
     Returns:
         A FileUpload object with files dict and data dict for httpx.
@@ -89,18 +166,19 @@ def prepare_file_upload(
     elif isinstance(file, bytes):
         # Wrap bytes in BytesIO
         file_obj = BytesIO(file)
-        detected_filename = filename or "document"
-        detected_content_type = content_type or CONTENT_TYPE_PDF
+        detected_filename, detected_content_type = _describe(
+            filename, b"" if content_type else file[:_SNIFF_BYTES]
+        )
     else:
         # Assume file-like object (BinaryIO)
         file_obj = file
         file_name_attr = getattr(file, "name", None)
-        detected_filename = filename or (
-            file_name_attr if isinstance(file_name_attr, str) else "document"
+        name = filename or (file_name_attr if isinstance(file_name_attr, str) else None)
+        if name and "/" in name:
+            name = name.rsplit("/", 1)[-1]
+        detected_filename, detected_content_type = _describe(
+            name, b"" if content_type else _peek(file)
         )
-        if "/" in detected_filename:
-            detected_filename = detected_filename.rsplit("/", 1)[-1]
-        detected_content_type = content_type or CONTENT_TYPE_PDF
 
     # Use provided overrides
     final_filename = filename or detected_filename

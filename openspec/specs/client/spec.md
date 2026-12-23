@@ -81,7 +81,7 @@ The `Client` and `AsyncClient` SHALL accept a `timeout` parameter with a sensibl
 
 #### Scenario: Default timeout
 - **WHEN** `Client(api_key="sk_test")` is called without timeout
-- **THEN** the client uses a default timeout of 60 seconds
+- **THEN** the client uses a default timeout of 60 seconds, and 600 seconds in `convert.run()` and `identify.run()`
 
 #### Scenario: Custom timeout
 - **WHEN** `Client(api_key="sk_test", timeout=30.0)` is called

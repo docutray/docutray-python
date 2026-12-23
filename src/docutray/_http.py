@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 
 from ._constants import (
+    BILLABLE_RETRYABLE_STATUS_CODES,
     DEFAULT_RETRY_CONFIG,
     DEFAULT_TIMEOUT,
     ENV_VAR_LOG,
@@ -127,6 +128,51 @@ def should_retry(
     return False
 
 
+# Appended to the errors of a billable request that may have reached the server
+BILLING_NOTE = (
+    "The server may still be processing the document: "
+    "sending it again can be billed again."
+)
+
+# Answers of a proxy that stopped waiting: the server may still be working
+_UNKNOWN_OUTCOME_STATUS_CODES = frozenset({502, 504})
+
+# The request was not sent: no connection was made, or none was free
+_NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+
+# Nothing was sent either, but trying again would fail in the same way
+_NOT_SENDABLE = (httpx.UnsupportedProtocol, httpx.ProxyError)
+
+
+def _is_retryable_status(
+    attempt: int, config: RetryConfig, status_code: int, billable: bool
+) -> bool:
+    """Whether a response with this status should be requested again."""
+    if billable and status_code not in BILLABLE_RETRYABLE_STATUS_CODES:
+        return False
+    return should_retry(attempt, config, status_code=status_code)
+
+
+def _connection_error(error: httpx.RequestError, billable: bool) -> APIConnectionError:
+    """Convert an httpx error to the SDK's.
+
+    The error of a billable request is retryable only when the request was never
+    sent. Everything else, unknown errors included, may have started the work.
+    """
+    error_class = (
+        APITimeoutError
+        if isinstance(error, httpx.TimeoutException)
+        else APIConnectionError
+    )
+    if not billable or isinstance(error, _NEVER_SENT):
+        return error_class(str(error))
+    if isinstance(error, _NOT_SENDABLE):
+        return error_class(str(error), should_retry=False)
+    # Some httpx errors have no message
+    reason = (str(error) or type(error).__name__).rstrip(".")
+    return error_class(f"{reason}. {BILLING_NOTE}", should_retry=False)
+
+
 def _get_retry_after(response: httpx.Response) -> float | None:
     """Extract Retry-After header value from response.
 
@@ -200,6 +246,7 @@ class SyncHTTPClient:
         path: str,
         *,
         max_retries: int | None = None,
+        billable: bool = False,
         **kwargs: Any,
     ) -> httpx.Response:
         """Make an HTTP request with automatic retry.
@@ -209,6 +256,9 @@ class SyncHTTPClient:
             path: The request path.
             max_retries: Retry limit for this request only. Defaults to the
                 client's configured limit.
+            billable: Whether the request starts billable work. If so, it is
+                retried only when the server did not start it: failure to
+                connect, 429 or 503.
             **kwargs: Additional arguments to pass to httpx.
 
         Returns:
@@ -237,7 +287,9 @@ class SyncHTTPClient:
                     status_code = response.status_code
 
                     # Check if we should retry
-                    if should_retry(attempt, retry_config, status_code=status_code):
+                    if _is_retryable_status(
+                        attempt, retry_config, status_code, billable
+                    ):
                         retry_after = _get_retry_after(response)
                         delay = calculate_delay(attempt, retry_config, retry_after)
 
@@ -254,12 +306,13 @@ class SyncHTTPClient:
                         continue
 
                     # Not retryable, raise immediately
-                    raise_for_status(response)
+                    unknown = billable and status_code in _UNKNOWN_OUTCOME_STATUS_CODES
+                    raise_for_status(response, note=BILLING_NOTE if unknown else None)
 
                 return response
 
             except httpx.TimeoutException as e:
-                last_exception = APITimeoutError(str(e))
+                last_exception = _connection_error(e, billable)
 
                 if should_retry(attempt, retry_config, exception=last_exception):
                     delay = calculate_delay(attempt, retry_config)
@@ -278,7 +331,7 @@ class SyncHTTPClient:
                 raise last_exception from e
 
             except httpx.RequestError as e:
-                last_exception = APIConnectionError(str(e))
+                last_exception = _connection_error(e, billable)
 
                 if should_retry(attempt, retry_config, exception=last_exception):
                     delay = calculate_delay(attempt, retry_config)
@@ -357,6 +410,7 @@ class AsyncHTTPClient:
         path: str,
         *,
         max_retries: int | None = None,
+        billable: bool = False,
         **kwargs: Any,
     ) -> httpx.Response:
         """Make an async HTTP request with automatic retry.
@@ -366,6 +420,9 @@ class AsyncHTTPClient:
             path: The request path.
             max_retries: Retry limit for this request only. Defaults to the
                 client's configured limit.
+            billable: Whether the request starts billable work. If so, it is
+                retried only when the server did not start it: failure to
+                connect, 429 or 503.
             **kwargs: Additional arguments to pass to httpx.
 
         Returns:
@@ -394,7 +451,9 @@ class AsyncHTTPClient:
                     status_code = response.status_code
 
                     # Check if we should retry
-                    if should_retry(attempt, retry_config, status_code=status_code):
+                    if _is_retryable_status(
+                        attempt, retry_config, status_code, billable
+                    ):
                         retry_after = _get_retry_after(response)
                         delay = calculate_delay(attempt, retry_config, retry_after)
 
@@ -411,12 +470,13 @@ class AsyncHTTPClient:
                         continue
 
                     # Not retryable, raise immediately
-                    raise_for_status(response)
+                    unknown = billable and status_code in _UNKNOWN_OUTCOME_STATUS_CODES
+                    raise_for_status(response, note=BILLING_NOTE if unknown else None)
 
                 return response
 
             except httpx.TimeoutException as e:
-                last_exception = APITimeoutError(str(e))
+                last_exception = _connection_error(e, billable)
 
                 if should_retry(attempt, retry_config, exception=last_exception):
                     delay = calculate_delay(attempt, retry_config)
@@ -435,7 +495,7 @@ class AsyncHTTPClient:
                 raise last_exception from e
 
             except httpx.RequestError as e:
-                last_exception = APIConnectionError(str(e))
+                last_exception = _connection_error(e, billable)
 
                 if should_retry(attempt, retry_config, exception=last_exception):
                     delay = calculate_delay(attempt, retry_config)

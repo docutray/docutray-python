@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import base64
-from io import BytesIO
+from io import BytesIO, UnsupportedOperation
 from pathlib import Path
+
+import pytest
 
 from docutray._files import (
     detect_content_type,
@@ -124,6 +126,88 @@ class TestPrepareFileUpload:
         filename, _, content_type = upload.files["image"]
         assert filename == "image.png"
         assert content_type == "image/png"
+
+
+HEADS = [
+    (b"%PDF-1.7", "application/pdf", "document.pdf"),
+    (b"\x89PNG\r\n\x1a\n", "image/png", "document.png"),
+    (b"\xff\xd8\xff\xe0", "image/jpeg", "document.jpg"),
+    (b"RIFF\x00\x00\x00\x00WEBPVP8 ", "image/webp", "document.webp"),
+    (b"II*\x00", "image/tiff", "document.tiff"),
+    (b"MM\x00*", "image/tiff", "document.tiff"),
+    (b"GIF89a", "image/gif", "document.gif"),
+    (b"BM\x00\x00", "image/bmp", "document.bmp"),
+    (b"unknown", "application/pdf", "document"),
+    (b"", "application/pdf", "document"),
+]
+
+
+class TestContentTypeDetection:
+    """Files without name or content type."""
+
+    @pytest.mark.parametrize("as_object", [False, True])
+    @pytest.mark.parametrize(("head", "content_type", "filename"), HEADS)
+    def test_from_first_bytes(
+        self, head: bytes, content_type: str, filename: str, as_object: bool
+    ) -> None:
+        upload = prepare_file_upload(BytesIO(head) if as_object else head)
+
+        sent_name, file_obj, sent_type = upload.files["image"]
+        assert (sent_name, sent_type) == (filename, content_type)
+        assert upload.content_type == content_type
+        assert file_obj.read() == head
+
+    def test_explicit_content_type_wins(self) -> None:
+        upload = prepare_file_upload(b"%PDF-1.7", content_type="image/png")
+
+        assert upload.files["image"][0] == "document"
+        assert upload.content_type == "image/png"
+
+    def test_explicit_filename_wins(self) -> None:
+        upload = prepare_file_upload(b"anything", filename="scan.png")
+
+        assert upload.files["image"][0] == "scan.png"
+        assert upload.content_type == "image/png"
+
+    def test_name_of_file_object(self, tmp_path: Path) -> None:
+        path = tmp_path / "scan.JPG"
+        path.write_bytes(b"anything")
+        with path.open("rb") as file:
+            upload = prepare_file_upload(file)
+
+        assert upload.files["image"][0] == "scan.JPG"
+        assert upload.content_type == "image/jpeg"
+
+    def test_content_wins_over_the_extension(self, tmp_path: Path) -> None:
+        path = tmp_path / "scan.jpg"
+        path.write_bytes(b"%PDF-1.7")
+        with path.open("rb") as file:
+            opened = prepare_file_upload(file)
+            explicit = prepare_file_upload(file, content_type="image/png")
+        named = prepare_file_upload(b"%PDF-1.7", filename="scan.jpg")
+
+        assert opened.files["image"][0] == named.files["image"][0] == "scan.jpg"
+        assert opened.content_type == named.content_type == "application/pdf"
+        assert explicit.content_type == "image/png"
+        # A Path is not read to detect its type
+        assert prepare_file_upload(path).content_type == "image/jpeg"
+
+    def test_position_is_kept(self) -> None:
+        file = BytesIO(b"%PDF-1.7")
+        file.seek(3)
+
+        assert prepare_file_upload(file).content_type == "application/pdf"
+        assert file.tell() == 3
+
+    def test_stream_that_cannot_go_back_is_not_consumed(self) -> None:
+        class Pipe(BytesIO):
+            def seek(self, *_args: int) -> int:
+                raise UnsupportedOperation("seek")
+
+        file = Pipe(b"\x89PNG")
+
+        assert prepare_file_upload(file).content_type == "application/pdf"
+        assert file.read() == b"\x89PNG"
 
 
 class TestPrepareUrlUpload:

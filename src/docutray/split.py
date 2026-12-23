@@ -55,6 +55,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, Literal
 
+from ._files import sniff_content_type
 from .types.split import SplitBox, SplitSegment
 
 if TYPE_CHECKING:
@@ -301,7 +302,7 @@ def _content_type(data: bytes, name: str | None, explicit: str | None) -> str:
     if kind is None and name:
         kind = _BY_EXTENSION.get(Path(name).suffix.lower())
     if kind is None:
-        kind = _sniff(data)
+        kind = sniff_content_type(data)
     kind = kind.split(";")[0].strip().lower() if kind else None
     if kind == "image/jpg":
         kind = "image/jpeg"
@@ -311,24 +312,6 @@ def _content_type(data: bytes, name: str | None, explicit: str | None) -> str:
             "JPEG, PNG, GIF, BMP, WebP and TIFF"
         )
     return kind
-
-
-def _sniff(data: bytes) -> str | None:
-    if data.startswith(b"%PDF-"):
-        return "application/pdf"
-    if data.startswith(b"\x89PNG"):
-        return "image/png"
-    if data.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if data.startswith(b"GIF8"):
-        return "image/gif"
-    if data.startswith(b"BM"):
-        return "image/bmp"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    if data[:4] in (b"II*\x00", b"MM\x00*"):
-        return "image/tiff"
-    return None
 
 
 def _check_pages(pages: list[int], page_count: int) -> None:

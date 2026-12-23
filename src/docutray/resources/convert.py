@@ -81,8 +81,8 @@ class Convert:
                 # Multipart form data requires JSON-stringified metadata
                 data["document_metadata"] = json.dumps(document_metadata)
 
-            response = self._client._request(
-                "POST", "/api/convert", files=upload.files, data=data
+            response = self._client._post_billable(
+                "/api/convert", sync=True, files=upload.files, data=data
             )
         elif url is not None:
             # JSON with URL
@@ -91,7 +91,7 @@ class Convert:
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = self._client._request("POST", "/api/convert", json=body)
+            response = self._client._post_billable("/api/convert", sync=True, json=body)
         elif file_base64 is not None:
             # JSON with base64
             body = prepare_base64_upload(file_base64, content_type=content_type)
@@ -99,7 +99,7 @@ class Convert:
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = self._client._request("POST", "/api/convert", json=body)
+            response = self._client._post_billable("/api/convert", sync=True, json=body)
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
 
@@ -148,8 +148,8 @@ class Convert:
                 # Multipart form data requires JSON-stringified metadata
                 data["document_metadata"] = json.dumps(document_metadata)
 
-            response = self._client._request(
-                "POST", "/api/convert-async", files=upload.files, data=data
+            response = self._client._post_billable(
+                "/api/convert-async", files=upload.files, data=data
             )
         elif url is not None:
             # JSON with URL
@@ -158,7 +158,7 @@ class Convert:
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = self._client._request("POST", "/api/convert-async", json=body)
+            response = self._client._post_billable("/api/convert-async", json=body)
         elif file_base64 is not None:
             # JSON with base64
             body = prepare_base64_upload(file_base64, content_type=content_type)
@@ -166,7 +166,7 @@ class Convert:
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = self._client._request("POST", "/api/convert-async", json=body)
+            response = self._client._post_billable("/api/convert-async", json=body)
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
 
@@ -262,8 +262,8 @@ class AsyncConvert:
                 # Multipart form data requires JSON-stringified metadata
                 data["document_metadata"] = json.dumps(document_metadata)
 
-            response = await self._client._request(
-                "POST", "/api/convert", files=upload.files, data=data
+            response = await self._client._post_billable(
+                "/api/convert", sync=True, files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
@@ -271,14 +271,18 @@ class AsyncConvert:
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = await self._client._request("POST", "/api/convert", json=body)
+            response = await self._client._post_billable(
+                "/api/convert", sync=True, json=body
+            )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code"] = document_type_code
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = await self._client._request("POST", "/api/convert", json=body)
+            response = await self._client._post_billable(
+                "/api/convert", sync=True, json=body
+            )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
 
@@ -314,8 +318,8 @@ class AsyncConvert:
                 # Multipart form data requires JSON-stringified metadata
                 data["document_metadata"] = json.dumps(document_metadata)
 
-            response = await self._client._request(
-                "POST", "/api/convert-async", files=upload.files, data=data
+            response = await self._client._post_billable(
+                "/api/convert-async", files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
@@ -323,8 +327,8 @@ class AsyncConvert:
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = await self._client._request(
-                "POST", "/api/convert-async", json=body
+            response = await self._client._post_billable(
+                "/api/convert-async", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
@@ -332,8 +336,8 @@ class AsyncConvert:
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = await self._client._request(
-                "POST", "/api/convert-async", json=body
+            response = await self._client._post_billable(
+                "/api/convert-async", json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")

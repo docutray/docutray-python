@@ -43,7 +43,8 @@ class Client(BaseClient):
             https://api.docutray.com.
         timeout: Request timeout configuration. Can be a single float
             (seconds) or an httpx.Timeout for granular control.
-            Default: connect=5s, read=60s, write=60s, pool=10s.
+            Default: connect=5s, read=60s, write=60s, pool=10s, with read=600s
+            in ``convert.run()`` and ``identify.run()``.
         max_retries: Maximum number of retry attempts for failed requests.
             Retries use exponential backoff with jitter.
             Defaults to 2.
@@ -174,7 +175,8 @@ class AsyncClient(BaseAsyncClient):
             https://api.docutray.com.
         timeout: Request timeout configuration. Can be a single float
             (seconds) or an httpx.Timeout for granular control.
-            Default: connect=5s, read=60s, write=60s, pool=10s.
+            Default: connect=5s, read=60s, write=60s, pool=10s, with read=600s
+            in ``convert.run()`` and ``identify.run()``.
         max_retries: Maximum number of retry attempts for failed requests.
             Retries use exponential backoff with jitter.
             Defaults to 2.

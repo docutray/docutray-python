@@ -74,7 +74,7 @@ def _create_request(
     document_type_code_options: list[str],
     document_metadata: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Keyword arguments for ``_request("POST", SPLIT_PATH, ...)``."""
+    """Keyword arguments for ``_post_billable(SPLIT_PATH, ...)``."""
     document_type_code_options = _check_candidates(document_type_code_options)
     if file is not None:
         if document_metadata:
@@ -157,8 +157,7 @@ class Split:
             ValueError: If no file input is given or the candidates are invalid.
             PermissionDeniedError: If some candidates are not accessible.
         """
-        response = self._client._request(
-            "POST",
+        response = self._client._post_billable(
             SPLIT_PATH,
             **_create_request(
                 file=file,
@@ -245,8 +244,7 @@ class AsyncSplit:
         document_metadata: dict[str, Any] | None = None,
     ) -> SplitStatus:
         """Start a split. See :meth:`Split.create`."""
-        response = await self._client._request(
-            "POST",
+        response = await self._client._post_billable(
             SPLIT_PATH,
             **_create_request(
                 file=file,
