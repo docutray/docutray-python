@@ -17,7 +17,9 @@ Output:
 
 from __future__ import annotations
 
+import re
 import sys
+import textwrap
 from pathlib import Path
 
 try:
@@ -31,6 +33,11 @@ except ImportError:
 def is_public(name: str) -> bool:
     """Check if a name represents a public API member."""
     return not name.startswith("_")
+
+
+def is_field(name: str, member: griffe.Object | griffe.Alias) -> bool:
+    """Check if a class member is a public field (``model_config`` is Pydantic's)."""
+    return isinstance(member, griffe.Attribute) and is_public(name) and name != "model_config"
 
 
 def format_signature(obj: griffe.Function | griffe.Class) -> str:
@@ -72,6 +79,13 @@ def format_signature(obj: griffe.Function | griffe.Class) -> str:
 
     keyword = "async def" if "async" in obj.labels else "def"
     return f"{keyword} {obj.name}({', '.join(params)}){returns}"
+
+
+def format_constructor(class_name: str, init: griffe.Function) -> str:
+    """Format the call that creates an instance of a class."""
+    signature = format_signature(init).removeprefix("def __init__(")
+    signature = signature.removeprefix("self").removeprefix(", ")
+    return f"{class_name}({signature.removesuffix(' -> None')}"
 
 
 def first_paragraph(docstring: griffe.Docstring | None) -> str:
@@ -119,26 +133,71 @@ def extract_docstring_sections(docstring: str | None) -> dict[str, str]:
 
         # Check for section headers
         if stripped.lower() in ("args:", "arguments:"):
-            sections[current_section] = "\n".join(current_content).strip()
+            sections[current_section] = textwrap.dedent("\n".join(current_content)).strip()
             current_section = "args"
             current_content = []
         elif stripped.lower() in ("returns:", "return:"):
-            sections[current_section] = "\n".join(current_content).strip()
+            sections[current_section] = textwrap.dedent("\n".join(current_content)).strip()
             current_section = "returns"
             current_content = []
         elif stripped.lower() in ("raises:", "raise:", "exceptions:"):
-            sections[current_section] = "\n".join(current_content).strip()
+            sections[current_section] = textwrap.dedent("\n".join(current_content)).strip()
             current_section = "raises"
             current_content = []
         elif stripped.lower() in ("example:", "examples:"):
-            sections[current_section] = "\n".join(current_content).strip()
+            sections[current_section] = textwrap.dedent("\n".join(current_content)).strip()
             current_section = "example"
             current_content = []
         else:
             current_content.append(line)
 
-    sections[current_section] = "\n".join(current_content).strip()
+    sections[current_section] = textwrap.dedent("\n".join(current_content)).strip()
     return sections
+
+
+def format_entries(section: str) -> str:
+    """Format an ``Args`` or ``Raises`` section as a Markdown list.
+
+    Each entry is ``name: description``, and its other lines are indented.
+    """
+    entries: list[str] = []
+    for line in section.splitlines():
+        if not line.strip():
+            continue
+        entry = re.match(r"(\*{0,2}\w[\w.]*)(?: \([^)]*\))?:\s*(.*)", line)
+        if entry:
+            entries.append(f"- `{entry[1]}`: {entry[2]}".rstrip())
+        elif entries:
+            entries[-1] += f" {line.strip()}"
+        else:
+            entries.append(line.strip())
+    return "\n".join(entries)
+
+
+def format_example(section: str) -> str:
+    """Remove the interactive prompts of an example, so it can be copied.
+
+    Text and output between the statements become comments.
+    """
+    lines: list[str] = []
+    for line in section.splitlines():
+        stripped = line.strip()
+        if stripped.startswith((">>>", "...")):
+            lines.append(stripped[4:].rstrip())
+        elif stripped and ">>>" in section:
+            lines.append(f"# {stripped}")
+        else:
+            lines.append(line.rstrip())
+    return "\n".join(lines).strip()
+
+
+def format_description(docstring: griffe.Docstring) -> str:
+    """Format a docstring without arguments: its text and its example."""
+    sections = extract_docstring_sections(docstring.value)
+    if not sections["example"]:
+        return docstring.value
+    example = format_example(sections["example"])
+    return f"{sections['description']}\n\n**Example:**\n\n```python\n{example}\n```"
 
 
 def format_method_doc(method: griffe.Function) -> str:
@@ -159,7 +218,7 @@ def format_method_doc(method: griffe.Function) -> str:
 
     if sections["args"]:
         lines.append("**Arguments:**\n")
-        lines.append(f"{sections['args']}\n")
+        lines.append(f"{format_entries(sections['args'])}\n")
 
     if sections["returns"]:
         lines.append("**Returns:**\n")
@@ -167,11 +226,11 @@ def format_method_doc(method: griffe.Function) -> str:
 
     if sections["raises"]:
         lines.append("**Raises:**\n")
-        lines.append(f"{sections['raises']}\n")
+        lines.append(f"{format_entries(sections['raises'])}\n")
 
     if sections["example"]:
         lines.append("**Example:**\n")
-        lines.append(f"```python\n{sections['example']}\n```\n")
+        lines.append(f"```python\n{format_example(sections['example'])}\n```\n")
 
     return "\n".join(lines)
 
@@ -190,16 +249,21 @@ def format_class_doc(cls: griffe.Class) -> str:
             lines.append(f"{sections['description']}\n")
         if sections["example"]:
             lines.append("**Example:**\n")
-            lines.append(f"```python\n{sections['example']}\n```\n")
+            lines.append(f"```python\n{format_example(sections['example'])}\n```\n")
 
-    # Constructor args (from __init__)
+    # Constructor: its arguments are described in the class or in __init__
     init_method = cls.members.get("__init__")
-    if init_method and isinstance(init_method, griffe.Function):
-        if init_method.docstring:
-            init_sections = extract_docstring_sections(init_method.docstring.value)
-            if init_sections["args"]:
-                lines.append("**Arguments:**\n")
-                lines.append(f"{init_sections['args']}\n")
+    # (resources, which take the client, come from its properties instead)
+    if isinstance(init_method, griffe.Function) and "client" not in init_method.parameters:
+        args = ""
+        for docstring in (cls.docstring, init_method.docstring):
+            if docstring and not args:
+                args = extract_docstring_sections(docstring.value)["args"]
+        if args:
+            lines.append("**Constructor:**\n")
+            lines.append(f"```python\n{format_constructor(cls.name, init_method)}\n```\n")
+            lines.append("**Arguments:**\n")
+            lines.append(f"{format_entries(args)}\n")
 
     # Public methods
     methods = []
@@ -224,8 +288,8 @@ def format_class_doc(cls: griffe.Class) -> str:
         for prop in sorted(properties, key=lambda p: p.name):
             lines.append(f"- `{prop.name}`")
             if prop.docstring:
-                lines.append(f": {prop.docstring.value.splitlines()[0]}")
-            lines.append("\n")
+                lines[-1] += f": {first_paragraph(prop.docstring)}"
+        lines.append("")
 
     return "\n".join(lines)
 
@@ -303,49 +367,54 @@ def generate_client_doc(module: griffe.Module) -> str:
     return "\n".join(lines)
 
 
+def exception_classes(module: griffe.Module) -> list[tuple[griffe.Class, int]]:
+    """Public exceptions of the module and their depth, each one under its base."""
+    classes = [
+        member
+        for name, member in module.members.items()
+        if isinstance(member, griffe.Class) and is_public(name)
+    ]
+    names = {cls.name for cls in classes}
+
+    def below(base: str | None, depth: int) -> list[tuple[griffe.Class, int]]:
+        found: list[tuple[griffe.Class, int]] = []
+        for cls in classes:
+            bases = [str(b) for b in cls.bases if str(b) in names]
+            if (base in bases) if base else not bases:
+                found.append((cls, depth))
+                found.extend(below(cls.name, depth + 1))
+        return found
+
+    return below(None, 0)
+
+
+def format_exception_tree(exceptions: list[tuple[griffe.Class, int]]) -> str:
+    """Draw the hierarchy, with the HTTP status that each docstring mentions."""
+    lines: list[str] = []
+    open_levels: set[int] = set()
+    # From the end, to know whether a sibling follows
+    for cls, depth in reversed(exceptions):
+        open_levels = {level for level in open_levels if level <= depth}
+        prefix = "".join("│   " if level in open_levels else "    " for level in range(1, depth))
+        if depth:
+            prefix += "├── " if depth in open_levels else "└── "
+        open_levels.add(depth)
+        status = re.search(r"\b[45](?:\d\d|xx)\b", first_paragraph(cls.docstring))
+        lines.append(f"{prefix}{cls.name}{f' ({status[0]})' if status else ''}")
+    return "\n".join(reversed(lines))
+
+
 def generate_exceptions_doc(module: griffe.Module) -> str:
     """Generate exceptions.md documentation."""
+    exceptions = exception_classes(module)
     lines = ["# Exceptions\n"]
     lines.append("Exception classes for error handling in the DocuTray SDK.\n")
 
     lines.append("## Exception Hierarchy\n")
-    lines.append("""
-```
-DocuTrayError (base)
-├── APIConnectionError (network errors)
-│   └── APITimeoutError (request timeout)
-└── APIError (HTTP errors)
-    ├── BadRequestError (400)
-    ├── AuthenticationError (401)
-    ├── PermissionDeniedError (403)
-    ├── NotFoundError (404)
-    ├── ConflictError (409)
-    ├── UnprocessableEntityError (422)
-    ├── RateLimitError (429)
-    └── InternalServerError (5xx)
-```
-""")
+    lines.append(f"```\n{format_exception_tree(exceptions)}\n```\n")
 
-    exception_order = [
-        "DocuTrayError",
-        "APIConnectionError",
-        "APITimeoutError",
-        "APIError",
-        "BadRequestError",
-        "AuthenticationError",
-        "PermissionDeniedError",
-        "NotFoundError",
-        "ConflictError",
-        "UnprocessableEntityError",
-        "RateLimitError",
-        "InternalServerError",
-    ]
-
-    for name in exception_order:
-        if name in module.members:
-            cls = module.members[name]
-            if isinstance(cls, griffe.Class):
-                lines.append(format_class_doc(cls))
+    for cls, _depth in exceptions:
+        lines.append(format_class_doc(cls))
 
     return "\n".join(lines)
 
@@ -356,7 +425,7 @@ def generate_resource_doc(module: griffe.Module, resource_name: str) -> str:
 
     # Get module docstring
     if module.docstring:
-        lines.append(f"{module.docstring.value}\n")
+        lines.append(f"{format_description(module.docstring)}\n")
 
     # Document public classes
     for name, member in sorted(module.members.items()):
@@ -372,7 +441,7 @@ def generate_types_doc(module: griffe.Module, type_name: str) -> str:
 
     # Get module docstring
     if module.docstring:
-        lines.append(f"{module.docstring.value}\n")
+        lines.append(f"{format_description(module.docstring)}\n")
 
     # Type aliases (Literal unions) defined in the module
     lines.extend(format_type_aliases(module))
@@ -382,12 +451,12 @@ def generate_types_doc(module: griffe.Module, type_name: str) -> str:
         if isinstance(member, griffe.Class) and is_public(name):
             lines.append(f"### `{name}`\n")
             if member.docstring:
-                lines.append(f"{member.docstring.value}\n")
+                lines.append(f"{format_description(member.docstring)}\n")
 
             # Document fields
             fields = []
             for field_name, field in member.members.items():
-                if isinstance(field, griffe.Attribute) and is_public(field_name):
+                if is_field(field_name, field):
                     fields.append((field_name, field))
 
             if fields:
@@ -426,7 +495,7 @@ def generate_helpers_doc(module: griffe.Module, title: str) -> str:
             lines.append(f"{sections['description']}\n")
         if sections["example"]:
             lines.append("**Example:**\n")
-            lines.append(f"```python\n{sections['example']}\n```\n")
+            lines.append(f"```python\n{format_example(sections['example'])}\n```\n")
 
     exported = [name for name in (module.exports or []) if isinstance(name, str)]
     members = [module.members[name] for name in exported if name in module.members]
@@ -450,7 +519,7 @@ def generate_helpers_doc(module: griffe.Module, title: str) -> str:
         fields = [
             (name, field)
             for name, field in cls.members.items()
-            if isinstance(field, griffe.Attribute) and is_public(name)
+            if is_field(name, field)
         ]
         if fields:
             lines.append("**Fields:**\n")
@@ -462,11 +531,10 @@ def generate_helpers_doc(module: griffe.Module, title: str) -> str:
     return "\n".join(lines)
 
 
-def main() -> None:
-    """Generate API reference documentation."""
-    # Ensure we're in the project root
+def main(docs_path: Path | None = None) -> None:
+    """Generate API reference documentation, in ``docs/api`` by default."""
     project_root = Path(__file__).parent.parent
-    docs_path = project_root / "docs" / "api"
+    docs_path = docs_path or project_root / "docs" / "api"
 
     # Create output directories
     docs_path.mkdir(parents=True, exist_ok=True)

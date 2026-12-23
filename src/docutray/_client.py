@@ -40,7 +40,7 @@ class Client(BaseClient):
         api_key: The API key for authentication. If not provided,
             reads from DOCUTRAY_API_KEY environment variable.
         base_url: The base URL for API requests. Defaults to
-            https://api.docutray.com.
+            https://app.docutray.com.
         timeout: Request timeout configuration. Can be a single float
             (seconds) or an httpx.Timeout for granular control.
             Default: connect=5s, read=60s, write=60s, pool=10s, with read=600s
@@ -172,7 +172,7 @@ class AsyncClient(BaseAsyncClient):
         api_key: The API key for authentication. If not provided,
             reads from DOCUTRAY_API_KEY environment variable.
         base_url: The base URL for API requests. Defaults to
-            https://api.docutray.com.
+            https://app.docutray.com.
         timeout: Request timeout configuration. Can be a single float
             (seconds) or an httpx.Timeout for granular control.
             Default: connect=5s, read=60s, write=60s, pool=10s, with read=600s

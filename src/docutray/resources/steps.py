@@ -157,7 +157,7 @@ class AsyncSteps:
         ...         step_id="step_extraction",
         ...         file=Path("document.pdf")
         ...     )
-        ...     result = await status.wait()
+        ...     result = await status.wait_async()
         ...     print(result.data)
     """
 

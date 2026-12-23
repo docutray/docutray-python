@@ -294,7 +294,8 @@ if final_status.is_success():
 
 `file` accepts a `Path`, `bytes` or a binary file object. Without a file name or
 `content_type`, the SDK detects PDF, PNG, JPEG, WebP, TIFF, GIF and BMP from the
-first bytes, and sends anything else as PDF.
+first bytes, and sends anything else as PDF. Give a path as `Path("invoice.pdf")`,
+not as a `str`.
 
 #### Validation results
 
@@ -586,7 +587,7 @@ Manage document collections with semantic search capabilities.
 ```python
 # List knowledge bases
 for kb in client.knowledge_bases.list().auto_paging_iter():
-    print(f"{kb.name}: {kb.document_count} documents")
+    print(f"{kb.name}: {kb.documentCount} documents")
 
 # Create a knowledge base
 kb = client.knowledge_bases.create(
@@ -668,7 +669,7 @@ Resources that return lists support pagination:
 ```python
 # Get the first page
 page = client.document_types.list(limit=10)
-print(f"Page {page.page} of {page.total_pages}")
+print(f"Page {page.page}: {len(page.data)} of {page.total} document types")
 
 # Iterate through all pages manually
 for page in client.document_types.list().iter_pages():
@@ -726,7 +727,7 @@ status = client.convert.run_async(
 
 # Poll with progress callback
 def on_status(s):
-    print(f"Status: {s.status}, Progress: {s.progress or 'N/A'}")
+    print(f"Status: {s.status}")
 
 final = status.wait(
     on_status=on_status,
@@ -737,7 +738,7 @@ final = status.wait(
 if final.is_success():
     print("Conversion complete!")
     print(final.data)
-elif final.is_failed():
+else:  # final.is_error()
     print(f"Conversion failed: {final.error}")
 ```
 
@@ -772,9 +773,9 @@ result: ConversionResult = client.convert.run(
 )
 
 # Access typed attributes
-print(result.conversion_id)  # str
-print(result.data)           # dict[str, Any]
-print(result.status)         # str
+print(result.data)             # dict[str, Any]
+print(result.validation)       # see "Validation results"
+print(result.field_locations)  # FieldLocations | None
 ```
 
 ## Contributing
@@ -823,7 +824,8 @@ uv run pytest tests/test_client.py::test_client_initialization
 ## Support
 
 - [Documentation](https://docs.docutray.com)
-- [API Reference](https://docs.docutray.com/api)
+- [Python SDK reference](https://docs.docutray.com/docs/python-sdk)
+- [API reference](https://docs.docutray.com/docs/api)
 - [Issue Tracker](https://github.com/docutray/docutray-python/issues)
 
 ## License

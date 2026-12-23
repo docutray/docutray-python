@@ -101,7 +101,7 @@ class SyncResult(BaseModel):
     """Unique sync operation ID."""
 
     status: str
-    """Sync status (e.g., 'started', 'completed', 'failed')."""
+    """Sync status (e.g., 'in_progress', 'completed', 'failed')."""
 
     documentsProcessed: int | None = None
     """Number of documents processed during sync."""

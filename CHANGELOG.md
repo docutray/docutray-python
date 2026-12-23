@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `bytes` and binary file objects without a name or `content_type` are sent with the type detected from their first bytes (PDF, PNG, JPEG, WebP, TIFF, GIF or BMP) and a matching file name, such as `document.png`. Before, they were always sent as `application/pdf`. Unknown content still is.
 - An open file with a name, such as `open("scan.png", "rb")`, and `bytes` with a file name are sent with the type of their content or, if it is not recognized, of their extension. Before, they were always sent as `application/pdf`. A `Path` still uses its extension.
+- README examples that raised `AttributeError`: `page.total_pages`, `kb.document_count`, `status.progress`, `is_failed()` on a conversion, and `conversion_id` and `status` on the result of `convert.run()`. Every example now runs in the tests.
+- Docstrings: the default base URL is `https://app.docutray.com`, the async example of `steps` uses `wait_async()`, and the raw response example of `identify` passes `document_type_code_options`.
+- The generated API reference includes the parameters of the client constructors and every exception, lists the arguments one by one, and its examples can be copied.
 
 ## [0.6.0] - 2026-12-07
 
