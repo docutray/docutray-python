@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import warnings
 from collections.abc import Callable
 from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
@@ -1285,6 +1286,24 @@ class AsyncDocumentTypesWithRawResponse:
 # ============================================================================
 
 
+def _step_metadata(
+    document_metadata: dict[str, Any] | None, input_data: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """Accept ``input_data``, the former name of ``document_metadata``."""
+    if input_data is None:
+        return document_metadata
+    if document_metadata is not None:
+        raise ValueError(
+            "Pass only document_metadata: input_data is its deprecated alias"
+        )
+    warnings.warn(
+        "input_data is deprecated: use document_metadata",
+        DeprecationWarning,
+        stacklevel=3,
+    )
+    return input_data
+
+
 class StepsWithRawResponse:
     """Wrapper for Steps resource that returns raw HTTP responses."""
 
@@ -1298,12 +1317,13 @@ class StepsWithRawResponse:
 
     def run_async(
         self,
-        *,
         step_id: str,
+        *,
         file: Any = None,
         url: str | None = None,
         file_base64: str | None = None,
         content_type: str | None = None,
+        document_metadata: dict[str, Any] | None = None,
         input_data: dict[str, Any] | None = None,
     ) -> RawResponse[StepExecutionStatus]:
         """Execute a step and return the raw HTTP response.
@@ -1314,7 +1334,8 @@ class StepsWithRawResponse:
             url: URL of the document to process.
             file_base64: Base64-encoded document.
             content_type: Content type of the file.
-            input_data: Additional input data for the step.
+            document_metadata: Additional metadata to include with the document.
+            input_data: Deprecated alias of ``document_metadata``.
 
         Returns:
             RawResponse wrapping the HTTP response.
@@ -1326,12 +1347,14 @@ class StepsWithRawResponse:
         )
         from .types.step import StepExecutionStatus
 
+        document_metadata = _step_metadata(document_metadata, input_data)
         if file is not None:
             upload = prepare_file_upload(file, content_type=content_type)
 
             data: dict[str, Any] = {}
-            if input_data:
-                data["input_data"] = json.dumps(input_data)
+            if document_metadata:
+                # Multipart form data requires JSON-stringified metadata
+                data["document_metadata"] = json.dumps(document_metadata)
             response = self._steps._client._post_billable(
                 f"/api/steps-async/{quote(step_id, safe='')}",
                 files=upload.files,
@@ -1339,15 +1362,15 @@ class StepsWithRawResponse:
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
-            if input_data:
-                body["input_data"] = input_data
+            if document_metadata:
+                body["document_metadata"] = document_metadata
             response = self._steps._client._post_billable(
                 f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
-            if input_data:
-                body["input_data"] = input_data
+            if document_metadata:
+                body["document_metadata"] = document_metadata
             response = self._steps._client._post_billable(
                 f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
@@ -1392,12 +1415,13 @@ class AsyncStepsWithRawResponse:
 
     async def run_async(
         self,
-        *,
         step_id: str,
+        *,
         file: Any = None,
         url: str | None = None,
         file_base64: str | None = None,
         content_type: str | None = None,
+        document_metadata: dict[str, Any] | None = None,
         input_data: dict[str, Any] | None = None,
     ) -> RawResponse[StepExecutionStatus]:
         """Execute a step and return the raw HTTP response.
@@ -1408,7 +1432,8 @@ class AsyncStepsWithRawResponse:
             url: URL of the document to process.
             file_base64: Base64-encoded document.
             content_type: Content type of the file.
-            input_data: Additional input data for the step.
+            document_metadata: Additional metadata to include with the document.
+            input_data: Deprecated alias of ``document_metadata``.
 
         Returns:
             RawResponse wrapping the HTTP response.
@@ -1420,12 +1445,14 @@ class AsyncStepsWithRawResponse:
         )
         from .types.step import StepExecutionStatus
 
+        document_metadata = _step_metadata(document_metadata, input_data)
         if file is not None:
             upload = prepare_file_upload(file, content_type=content_type)
 
             data: dict[str, Any] = {}
-            if input_data:
-                data["input_data"] = json.dumps(input_data)
+            if document_metadata:
+                # Multipart form data requires JSON-stringified metadata
+                data["document_metadata"] = json.dumps(document_metadata)
             response = await self._steps._client._post_billable(
                 f"/api/steps-async/{quote(step_id, safe='')}",
                 files=upload.files,
@@ -1433,15 +1460,15 @@ class AsyncStepsWithRawResponse:
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
-            if input_data:
-                body["input_data"] = input_data
+            if document_metadata:
+                body["document_metadata"] = document_metadata
             response = await self._steps._client._post_billable(
                 f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
-            if input_data:
-                body["input_data"] = input_data
+            if document_metadata:
+                body["document_metadata"] = document_metadata
             response = await self._steps._client._post_billable(
                 f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
