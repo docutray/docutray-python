@@ -176,7 +176,6 @@ class TestSimulated:
             httpx.WriteError,
             httpx.CloseError,
             httpx.RemoteProtocolError,
-            httpx.ProxyError,
             httpx.DecodingError,
         ],
     )
@@ -203,6 +202,16 @@ class TestSimulated:
         with pytest.raises(APITimeoutError):
             await case.call()
         assert route.call_count == 2
+
+    @pytest.mark.parametrize("error", [httpx.UnsupportedProtocol, httpx.ProxyError])
+    async def test_not_sendable_fails_without_billing_note(
+        self, case: Case, api: respx.MockRouter, error: type[httpx.TransportError]
+    ) -> None:
+        route = api.post(case.path).mock(side_effect=error("not sent"))
+        with pytest.raises(APIConnectionError) as caught:
+            await case.call()
+        assert route.call_count == 1
+        assert caught.value.message == "not sent"
 
     @pytest.mark.parametrize(
         "file", [{"url": "https://example.com/a.pdf"}, {"file_base64": "JVBERi0="}]

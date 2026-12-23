@@ -140,6 +140,9 @@ _UNKNOWN_OUTCOME_STATUS_CODES = frozenset({502, 504})
 # The request was not sent: no connection was made, or none was free
 _NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 
+# Nothing was sent either, but trying again would fail in the same way
+_NOT_SENDABLE = (httpx.UnsupportedProtocol, httpx.ProxyError)
+
 
 def _is_retryable_status(
     attempt: int, config: RetryConfig, status_code: int, billable: bool
@@ -163,6 +166,8 @@ def _connection_error(error: httpx.RequestError, billable: bool) -> APIConnectio
     )
     if not billable or isinstance(error, _NEVER_SENT):
         return error_class(str(error))
+    if isinstance(error, _NOT_SENDABLE):
+        return error_class(str(error), should_retry=False)
     # Some httpx errors have no message
     reason = (str(error) or type(error).__name__).rstrip(".")
     return error_class(f"{reason}. {BILLING_NOTE}", should_retry=False)
