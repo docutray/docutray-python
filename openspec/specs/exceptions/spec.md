@@ -32,6 +32,15 @@ The SDK SHALL provide `AuthenticationError` for authentication failures.
 - **THEN** `AuthenticationError` is raised
 - **AND** it is an instance of `DocuTrayError`
 
+### Requirement: QuotaExceededError subclass
+
+The SDK SHALL provide `QuotaExceededError` for a 402, with the properties `error`, `quota`, `used` and `reset_date` of the response body, each `None` if not present. It SHALL NOT be retried.
+
+#### Scenario: Monthly quota used up
+- **WHEN** the API returns status 402
+- **THEN** `QuotaExceededError` is raised
+- **AND** it is an instance of `APIError`
+
 ### Requirement: APIConnectionError subclass
 
 The SDK SHALL provide `APIConnectionError` for network/connection issues.

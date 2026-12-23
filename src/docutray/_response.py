@@ -157,21 +157,25 @@ class ConvertWithRawResponse:
             data: dict[str, Any] = {"document_type_code": document_type_code}
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = self._convert._client._request(
-                "POST", "/api/convert", files=upload.files, data=data
+            response = self._convert._client._post_billable(
+                "/api/convert", sync=True, files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
             body["document_type_code"] = document_type_code
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._convert._client._request("POST", "/api/convert", json=body)
+            response = self._convert._client._post_billable(
+                "/api/convert", sync=True, json=body
+            )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code"] = document_type_code
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._convert._client._request("POST", "/api/convert", json=body)
+            response = self._convert._client._post_billable(
+                "/api/convert", sync=True, json=body
+            )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
 
@@ -216,24 +220,24 @@ class ConvertWithRawResponse:
             data: dict[str, Any] = {"document_type_code": document_type_code}
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = self._convert._client._request(
-                "POST", "/api/convert-async", files=upload.files, data=data
+            response = self._convert._client._post_billable(
+                "/api/convert-async", files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
             body["document_type_code"] = document_type_code
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._convert._client._request(
-                "POST", "/api/convert-async", json=body
+            response = self._convert._client._post_billable(
+                "/api/convert-async", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code"] = document_type_code
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._convert._client._request(
-                "POST", "/api/convert-async", json=body
+            response = self._convert._client._post_billable(
+                "/api/convert-async", json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
@@ -310,24 +314,24 @@ class AsyncConvertWithRawResponse:
             data: dict[str, Any] = {"document_type_code": document_type_code}
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = await self._convert._client._request(
-                "POST", "/api/convert", files=upload.files, data=data
+            response = await self._convert._client._post_billable(
+                "/api/convert", sync=True, files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
             body["document_type_code"] = document_type_code
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._convert._client._request(
-                "POST", "/api/convert", json=body
+            response = await self._convert._client._post_billable(
+                "/api/convert", sync=True, json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code"] = document_type_code
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._convert._client._request(
-                "POST", "/api/convert", json=body
+            response = await self._convert._client._post_billable(
+                "/api/convert", sync=True, json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
@@ -373,24 +377,24 @@ class AsyncConvertWithRawResponse:
             data: dict[str, Any] = {"document_type_code": document_type_code}
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = await self._convert._client._request(
-                "POST", "/api/convert-async", files=upload.files, data=data
+            response = await self._convert._client._post_billable(
+                "/api/convert-async", files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
             body["document_type_code"] = document_type_code
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._convert._client._request(
-                "POST", "/api/convert-async", json=body
+            response = await self._convert._client._post_billable(
+                "/api/convert-async", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code"] = document_type_code
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._convert._client._request(
-                "POST", "/api/convert-async", json=body
+            response = await self._convert._client._post_billable(
+                "/api/convert-async", json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
@@ -478,24 +482,24 @@ class IdentifyWithRawResponse:
             data["document_type_code_options"] = json.dumps(document_type_code_options)
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = self._identify._client._request(
-                "POST", "/api/identify", files=upload.files, data=data
+            response = self._identify._client._post_billable(
+                "/api/identify", sync=True, files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._identify._client._request(
-                "POST", "/api/identify", json=body
+            response = self._identify._client._post_billable(
+                "/api/identify", sync=True, json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._identify._client._request(
-                "POST", "/api/identify", json=body
+            response = self._identify._client._post_billable(
+                "/api/identify", sync=True, json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
@@ -547,24 +551,24 @@ class IdentifyWithRawResponse:
             data["document_type_code_options"] = json.dumps(document_type_code_options)
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = self._identify._client._request(
-                "POST", "/api/identify-async", files=upload.files, data=data
+            response = self._identify._client._post_billable(
+                "/api/identify-async", files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._identify._client._request(
-                "POST", "/api/identify-async", json=body
+            response = self._identify._client._post_billable(
+                "/api/identify-async", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._identify._client._request(
-                "POST", "/api/identify-async", json=body
+            response = self._identify._client._post_billable(
+                "/api/identify-async", json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
@@ -647,24 +651,24 @@ class AsyncIdentifyWithRawResponse:
             data["document_type_code_options"] = json.dumps(document_type_code_options)
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = await self._identify._client._request(
-                "POST", "/api/identify", files=upload.files, data=data
+            response = await self._identify._client._post_billable(
+                "/api/identify", sync=True, files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._identify._client._request(
-                "POST", "/api/identify", json=body
+            response = await self._identify._client._post_billable(
+                "/api/identify", sync=True, json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._identify._client._request(
-                "POST", "/api/identify", json=body
+            response = await self._identify._client._post_billable(
+                "/api/identify", sync=True, json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
@@ -716,24 +720,24 @@ class AsyncIdentifyWithRawResponse:
             data["document_type_code_options"] = json.dumps(document_type_code_options)
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = await self._identify._client._request(
-                "POST", "/api/identify-async", files=upload.files, data=data
+            response = await self._identify._client._post_billable(
+                "/api/identify-async", files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._identify._client._request(
-                "POST", "/api/identify-async", json=body
+            response = await self._identify._client._post_billable(
+                "/api/identify-async", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._identify._client._request(
-                "POST", "/api/identify-async", json=body
+            response = await self._identify._client._post_billable(
+                "/api/identify-async", json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
@@ -1328,8 +1332,7 @@ class StepsWithRawResponse:
             data: dict[str, Any] = {}
             if input_data:
                 data["input_data"] = json.dumps(input_data)
-            response = self._steps._client._request(
-                "POST",
+            response = self._steps._client._post_billable(
                 f"/api/steps-async/{quote(step_id, safe='')}",
                 files=upload.files,
                 data=data if data else None,
@@ -1338,15 +1341,15 @@ class StepsWithRawResponse:
             body = prepare_url_upload(url, content_type=content_type)
             if input_data:
                 body["input_data"] = input_data
-            response = self._steps._client._request(
-                "POST", f"/api/steps-async/{quote(step_id, safe='')}", json=body
+            response = self._steps._client._post_billable(
+                f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             if input_data:
                 body["input_data"] = input_data
-            response = self._steps._client._request(
-                "POST", f"/api/steps-async/{quote(step_id, safe='')}", json=body
+            response = self._steps._client._post_billable(
+                f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
@@ -1423,8 +1426,7 @@ class AsyncStepsWithRawResponse:
             data: dict[str, Any] = {}
             if input_data:
                 data["input_data"] = json.dumps(input_data)
-            response = await self._steps._client._request(
-                "POST",
+            response = await self._steps._client._post_billable(
                 f"/api/steps-async/{quote(step_id, safe='')}",
                 files=upload.files,
                 data=data if data else None,
@@ -1433,15 +1435,15 @@ class AsyncStepsWithRawResponse:
             body = prepare_url_upload(url, content_type=content_type)
             if input_data:
                 body["input_data"] = input_data
-            response = await self._steps._client._request(
-                "POST", f"/api/steps-async/{quote(step_id, safe='')}", json=body
+            response = await self._steps._client._post_billable(
+                f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             if input_data:
                 body["input_data"] = input_data
-            response = await self._steps._client._request(
-                "POST", f"/api/steps-async/{quote(step_id, safe='')}", json=body
+            response = await self._steps._client._post_billable(
+                f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
@@ -1890,8 +1892,7 @@ class SplitWithRawResponse:
         """Start a split and return the raw HTTP response."""
         from .resources.split import SPLIT_PATH, _create_request
 
-        response = self._split._client._request(
-            "POST",
+        response = self._split._client._post_billable(
             SPLIT_PATH,
             **_create_request(
                 file=file,
@@ -1936,8 +1937,7 @@ class AsyncSplitWithRawResponse:
         """Start a split and return the raw HTTP response."""
         from .resources.split import SPLIT_PATH, _create_request
 
-        response = await self._split._client._request(
-            "POST",
+        response = await self._split._client._post_billable(
             SPLIT_PATH,
             **_create_request(
                 file=file,

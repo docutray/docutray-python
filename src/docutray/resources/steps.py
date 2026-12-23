@@ -83,8 +83,7 @@ class Steps:
                 # Multipart form data requires JSON-stringified metadata
                 data["document_metadata"] = json.dumps(document_metadata)
 
-            response = self._client._request(
-                "POST",
+            response = self._client._post_billable(
                 f"/api/steps-async/{quote(step_id, safe='')}",
                 files=upload.files,
                 data=data if data else None,
@@ -94,16 +93,16 @@ class Steps:
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = self._client._request(
-                "POST", f"/api/steps-async/{quote(step_id, safe='')}", json=body
+            response = self._client._post_billable(
+                f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = self._client._request(
-                "POST", f"/api/steps-async/{quote(step_id, safe='')}", json=body
+            response = self._client._post_billable(
+                f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
@@ -200,8 +199,7 @@ class AsyncSteps:
                 # Multipart form data requires JSON-stringified metadata
                 data["document_metadata"] = json.dumps(document_metadata)
 
-            response = await self._client._request(
-                "POST",
+            response = await self._client._post_billable(
                 f"/api/steps-async/{quote(step_id, safe='')}",
                 files=upload.files,
                 data=data if data else None,
@@ -211,16 +209,16 @@ class AsyncSteps:
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = await self._client._request(
-                "POST", f"/api/steps-async/{quote(step_id, safe='')}", json=body
+            response = await self._client._post_billable(
+                f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             if document_metadata:
                 body["document_metadata"] = document_metadata
 
-            response = await self._client._request(
-                "POST", f"/api/steps-async/{quote(step_id, safe='')}", json=body
+            response = await self._client._post_billable(
+                f"/api/steps-async/{quote(step_id, safe='')}", json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")

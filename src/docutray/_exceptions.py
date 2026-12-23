@@ -45,15 +45,20 @@ class APIConnectionError(DocuTrayError):
 
 
 class APITimeoutError(APIConnectionError):
-    """Raised when a request times out."""
+    """Raised when a request, or ``wait()``, times out.
 
-    def __init__(self, message: str) -> None:
+    A timeout does not cancel the work on the server: a document may still be
+    processed and billed.
+    """
+
+    def __init__(self, message: str, *, should_retry: bool = True) -> None:
         """Initialize the timeout error.
 
         Args:
             message: The error message.
+            should_retry: Whether this error should be retried.
         """
-        super().__init__(message, should_retry=True)
+        super().__init__(message, should_retry=should_retry)
 
 
 class APIError(DocuTrayError):
@@ -156,6 +161,38 @@ class AuthenticationError(APIError):
 
     This indicates an invalid, expired, or missing API key.
     """
+
+
+class QuotaExceededError(APIError):
+    """Raised when the monthly page quota is used up (402 Payment Required).
+
+    Unlike :class:`RateLimitError`, waiting a few seconds does not help: the
+    quota is available again on ``reset_date``. The SDK does not retry it.
+    """
+
+    @property
+    def error(self) -> str | None:
+        """The error text sent by the API, or None if not present."""
+        value = self.body.get("error") if isinstance(self.body, dict) else None
+        return value if isinstance(value, str) else None
+
+    @property
+    def quota(self) -> int | None:
+        """Pages included in the monthly quota, or None if not present."""
+        value = self.body.get("quota") if isinstance(self.body, dict) else None
+        return value if isinstance(value, int) else None
+
+    @property
+    def used(self) -> int | None:
+        """Pages used this month, or None if not present."""
+        value = self.body.get("used") if isinstance(self.body, dict) else None
+        return value if isinstance(value, int) else None
+
+    @property
+    def reset_date(self) -> str | None:
+        """Date when the quota resets, as sent by the API, or None if not present."""
+        value = self.body.get("resetDate") if isinstance(self.body, dict) else None
+        return value if isinstance(value, str) else None
 
 
 class PermissionDeniedError(APIError):
@@ -281,7 +318,9 @@ class RateLimitError(APIError):
 class InternalServerError(APIError):
     """Raised when the API returns a 5xx server error.
 
-    These errors are typically transient and can be retried.
+    These errors are typically transient. After a 502 or 504 in a request that
+    starts billable work, the server may still be processing the document:
+    sending it again can be billed again.
     """
 
 
@@ -310,6 +349,7 @@ def make_authentication_error(message: str) -> AuthenticationError:
 STATUS_CODE_TO_EXCEPTION: dict[int, type[APIError]] = {
     400: BadRequestError,
     401: AuthenticationError,
+    402: QuotaExceededError,
     403: PermissionDeniedError,
     404: NotFoundError,
     409: ConflictError,
@@ -318,11 +358,12 @@ STATUS_CODE_TO_EXCEPTION: dict[int, type[APIError]] = {
 }
 
 
-def raise_for_status(response: httpx.Response) -> None:
+def raise_for_status(response: httpx.Response, *, note: str | None = None) -> None:
     """Raise an appropriate exception for HTTP error responses.
 
     Args:
         response: The HTTP response to check.
+        note: Sentence to add to the error message.
 
     Raises:
         APIError: An appropriate subclass based on the status code.
@@ -360,6 +401,9 @@ def raise_for_status(response: httpx.Response) -> None:
             )
             if extracted_message:
                 message = str(extracted_message)
+
+    if note:
+        message = f"{message.rstrip('.')}. {note}"
 
     # Get the appropriate exception class
     exc_class = STATUS_CODE_TO_EXCEPTION.get(status_code)

@@ -87,21 +87,25 @@ class Identify:
             data["document_type_code_options"] = json.dumps(document_type_code_options)
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = self._client._request(
-                "POST", "/api/identify", files=upload.files, data=data
+            response = self._client._post_billable(
+                "/api/identify", sync=True, files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._client._request("POST", "/api/identify", json=body)
+            response = self._client._post_billable(
+                "/api/identify", sync=True, json=body
+            )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._client._request("POST", "/api/identify", json=body)
+            response = self._client._post_billable(
+                "/api/identify", sync=True, json=body
+            )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
 
@@ -152,8 +156,7 @@ class Identify:
             data["document_type_code_options"] = json.dumps(document_type_code_options)
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = self._client._request(
-                "POST",
+            response = self._client._post_billable(
                 "/api/identify-async",
                 files=upload.files,
                 data=data,
@@ -163,13 +166,13 @@ class Identify:
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._client._request("POST", "/api/identify-async", json=body)
+            response = self._client._post_billable("/api/identify-async", json=body)
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = self._client._request("POST", "/api/identify-async", json=body)
+            response = self._client._post_billable("/api/identify-async", json=body)
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
 
@@ -267,21 +270,25 @@ class AsyncIdentify:
             data["document_type_code_options"] = json.dumps(document_type_code_options)
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = await self._client._request(
-                "POST", "/api/identify", files=upload.files, data=data
+            response = await self._client._post_billable(
+                "/api/identify", sync=True, files=upload.files, data=data
             )
         elif url is not None:
             body = prepare_url_upload(url, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._client._request("POST", "/api/identify", json=body)
+            response = await self._client._post_billable(
+                "/api/identify", sync=True, json=body
+            )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._client._request("POST", "/api/identify", json=body)
+            response = await self._client._post_billable(
+                "/api/identify", sync=True, json=body
+            )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")
 
@@ -322,8 +329,7 @@ class AsyncIdentify:
             data["document_type_code_options"] = json.dumps(document_type_code_options)
             if document_metadata:
                 data["document_metadata"] = json.dumps(document_metadata)
-            response = await self._client._request(
-                "POST",
+            response = await self._client._post_billable(
                 "/api/identify-async",
                 files=upload.files,
                 data=data,
@@ -333,16 +339,16 @@ class AsyncIdentify:
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._client._request(
-                "POST", "/api/identify-async", json=body
+            response = await self._client._post_billable(
+                "/api/identify-async", json=body
             )
         elif file_base64 is not None:
             body = prepare_base64_upload(file_base64, content_type=content_type)
             body["document_type_code_options"] = document_type_code_options
             if document_metadata:
                 body["document_metadata"] = document_metadata
-            response = await self._client._request(
-                "POST", "/api/identify-async", json=body
+            response = await self._client._post_billable(
+                "/api/identify-async", json=body
             )
         else:
             raise ValueError("Must provide one of: file, url, or file_base64")

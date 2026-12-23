@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requests that start billable work (`convert.run()`, `convert.run_async()`, `identify.run()`, `identify.run_async()`, `split.create()` and `steps.run_async()`; sync, async and `with_raw_response`) are retried only when the server did not start the work: failure to connect (DNS failure, refused connection, unreachable host, connect timeout, no free connection in the pool), 429 or 503. After a read or write timeout, a lost connection, a response cut halfway or a 500, 502 or 504 they now fail at once, whatever `max_retries` is; before, the document was sent again and could be billed up to `max_retries + 1` times. Other requests, including status checks, keep their retries.
+- As a result, these methods can fail at the first attempt where a retry used to hide the failure. `run_async()` and `split.create()` keep the 60-second limits for sending and for waiting: on a slow network, set a longer `timeout` in the client.
+- `convert.run()` and `identify.run()` wait up to 600 seconds for the response by default instead of 60. A `timeout` set in the client still takes precedence.
+- In those requests, the error message of a timeout, a lost connection, a 502 or a 504 says that the server may still be processing the document and that sending it again can be billed again. The `should_retry` of the timeout and connection errors is then `False`. The message of a 500 does not change.
+- A 402 raises the new `QuotaExceededError`, a subclass of the `APIError` raised before.
+
+### Added
+
+- `QuotaExceededError`, with `error`, `quota`, `used` and `reset_date`.
+
+### Fixed
+
+- `bytes` and binary file objects without a name or `content_type` are sent with the type detected from their first bytes (PDF, PNG, JPEG, WebP, TIFF, GIF or BMP) and a matching file name, such as `document.png`. Before, they were always sent as `application/pdf`. Unknown content still is.
+- An open file whose name has a known extension, such as `open("scan.png", "rb")`, is sent with that type instead of `application/pdf`.
+
 ## [0.6.0] - 2026-12-07
 
 ### Changed

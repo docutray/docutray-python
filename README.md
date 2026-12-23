@@ -105,29 +105,54 @@ client = Client(
 
 ### Timeout
 
-Configure request timeouts (in seconds):
+By default, the client waits this long for a response:
+
+| Method | Default |
+|---|---|
+| `convert.run()`, `identify.run()` | 600 seconds |
+| Every other method, including `run_async()` and `split.create()` | 60 seconds |
+
+Connecting has a limit of 5 seconds. A timeout that you set in the client
+replaces the defaults in every method (there is no timeout per call):
 
 ```python
 import httpx
 
-# Simple timeout (applies to all operations)
-client = Client(api_key="your-api-key", timeout=30.0)
+# One value, in seconds, for connecting, sending and waiting
+client = Client(api_key="your-api-key", timeout=120.0)
 
 # Granular timeout control
 client = Client(
     api_key="your-api-key",
     timeout=httpx.Timeout(
         connect=5.0,
-        read=60.0,
-        write=60.0,
+        read=600.0,  # waiting for the response
+        write=120.0,  # sending, for example over a slow network
         pool=10.0
     )
 )
 ```
 
+**A timeout does not cancel the work.** The server may still process the
+document and bill it, and sending it again can be billed again. For long
+documents use [`run_async()`](#async-operations), which answers with an id as
+soon as the document is queued.
+
 ### Retries
 
-Configure automatic retry behavior:
+Failed requests are retried with exponential backoff. What is retried depends on
+whether a second request could be billed:
+
+| Failure | `convert`, `identify`, `split.create()`, `steps.run_async()` | Other requests, including status checks |
+|---|---|---|
+| Could not connect (DNS failure, refused connection, unreachable host, connect timeout) | Retried | Retried |
+| 429, 503 | Retried | Retried |
+| 500, 502, 504 | **Not retried** | Retried |
+| Timeout, or connection lost after sending | **Not retried** | Retried |
+| 402 (quota used up) and other 4xx | Not retried | Not retried |
+
+The first group is never retried when the server may have started the work, even
+with a higher `max_retries`. `knowledge_bases.sync()` is not retried by default.
 
 ```python
 # Default: 2 retries with exponential backoff
@@ -152,11 +177,12 @@ DocuTrayError (base)
     ├── BadRequestError (400)
     │   └── DSLValidationError (invalid DSL rules, with line/column diagnostics)
     ├── AuthenticationError (401)
+    ├── QuotaExceededError (402, monthly page quota used up)
     ├── PermissionDeniedError (403)
     ├── NotFoundError (404)
     ├── ConflictError (409)
     ├── UnprocessableEntityError (422)
-    ├── RateLimitError (429)
+    ├── RateLimitError (429, too many requests in a short time)
     └── InternalServerError (5xx)
 ```
 
@@ -169,7 +195,9 @@ from docutray import (
     DocuTrayError,
     APIConnectionError,
     APIError,
+    APITimeoutError,
     AuthenticationError,
+    QuotaExceededError,
     RateLimitError,
     NotFoundError,
 )
@@ -183,6 +211,8 @@ try:
     )
 except AuthenticationError as e:
     print(f"Invalid API key: {e.message}")
+except QuotaExceededError as e:
+    print(f"{e.used} of {e.quota} pages used. Resets on {e.reset_date}")
 except RateLimitError as e:
     print(f"Rate limited. Retry after {e.retry_after} seconds")
 except NotFoundError as e:
@@ -190,6 +220,9 @@ except NotFoundError as e:
 except APIError as e:
     print(f"API error {e.status_code}: {e.message}")
     print(f"Request ID: {e.request_id}")
+except APITimeoutError as e:
+    # The document may still be processed and billed: do not just send it again
+    print(f"Timed out: {e.message}")
 except APIConnectionError as e:
     print(f"Connection failed: {e.message}")
 except DocuTrayError as e:
@@ -197,6 +230,9 @@ except DocuTrayError as e:
 ```
 
 ### Rate Limit Handling
+
+A rate limit goes away after `retry_after` seconds. Do not confuse it with
+`QuotaExceededError`: the monthly quota is available again on `reset_date`.
 
 ```python
 import time
@@ -255,6 +291,10 @@ final_status = status.wait()
 if final_status.is_success():
     print(final_status.data)
 ```
+
+`file` accepts a `Path`, `bytes` or a binary file object. Without a file name or
+`content_type`, the SDK detects PDF, PNG, JPEG, WebP, TIFF, GIF and BMP from the
+first bytes, and sends anything else as PDF.
 
 #### Validation results
 
@@ -691,7 +731,7 @@ def on_status(s):
 final = status.wait(
     on_status=on_status,
     poll_interval=2.0,  # seconds between polls
-    timeout=300.0       # maximum wait time
+    timeout=300.0       # maximum wait time (this is the default: 5 minutes)
 )
 
 if final.is_success():
@@ -700,6 +740,19 @@ if final.is_success():
 elif final.is_failed():
     print(f"Conversion failed: {final.error}")
 ```
+
+**The 5-minute limit of `wait()` does not cancel the work.** Long documents can
+take longer. Keep the id and resume, even from another process, instead of
+sending the document again, which is billed again:
+
+```python
+# Keep status.conversion_id when you start the conversion
+status = client.convert.get_status(conversion_id)
+final = status.wait(timeout=3600.0)  # up to 1 hour
+```
+
+`identify` and `steps` work the same way. `split` waits 30 minutes and has
+`client.split.wait(split_id)`.
 
 ## Type Safety
 

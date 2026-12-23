@@ -48,6 +48,40 @@ The HTTP transport SHALL enforce the configured timeout on all requests.
 - **THEN** the request is aborted
 - **AND** an appropriate timeout exception is raised
 
+### Requirement: Default timeout of synchronous conversions
+
+`convert.run()` and `identify.run()` SHALL wait up to 600 seconds for the response unless the client has an explicit timeout.
+
+#### Scenario: No explicit timeout
+- **WHEN** `convert.run()` is called on a client created without `timeout`
+- **THEN** the read timeout of the request is 600 seconds
+
+#### Scenario: Explicit timeout
+- **WHEN** the client was created with a `timeout`
+- **THEN** every method uses it
+
+### Requirement: Retry of billable requests
+
+Requests that start billable work (`convert.run()`, `convert.run_async()`, `identify.run()`, `identify.run_async()`, `split.create()` and `steps.run_async()`; sync, async and raw response) SHALL be retried only when the server did not start the work: `httpx.ConnectError`, `httpx.ConnectTimeout`, `httpx.PoolTimeout`, or status 429 or 503. Any other failure, unknown errors included, SHALL NOT be retried, whatever `max_retries` is, because sending the document again can be billed again. Status checks SHALL keep the general retry rule.
+
+#### Scenario: Timeout or connection lost after sending
+- **WHEN** a billable request times out while sending or waiting, or its connection is lost
+- **THEN** it is sent only once
+- **AND** the error says that sending the document again can be billed again
+
+#### Scenario: Response cut halfway
+- **WHEN** the body of a response to a billable request is cut, whatever its status (httpx reports a connection error, without the status)
+- **THEN** the request is not sent again
+
+#### Scenario: 500, 502 or 504
+- **WHEN** a billable request receives a 500, 502 or 504
+- **THEN** the request is not sent again
+- **AND** for a 502 or 504, the error message says that sending the document again can be billed again
+
+#### Scenario: Refused connection, 429 or 503
+- **WHEN** a billable request cannot connect, or receives a 429 or 503, and retries remain
+- **THEN** it is retried after the calculated delay
+
 ### Requirement: Connection pooling
 
 The HTTP transport SHALL use connection pooling for efficiency.
