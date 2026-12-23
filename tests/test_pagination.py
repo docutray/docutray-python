@@ -267,6 +267,22 @@ class TestAsyncPage:
 
         assert len(page) == 3
 
+    @pytest.mark.asyncio
+    async def test_next_page_raises_on_last_page(self) -> None:
+        """A coroutine cannot raise StopIteration: Python turns it into RuntimeError."""
+
+        async def mock_fetch(p: int) -> AsyncPage[str]:
+            raise AssertionError("no page should be requested")
+
+        page: AsyncPage[str] = AsyncPage(
+            data=["a"],
+            pagination=Pagination(total=1, page=1, limit=10),
+            fetch_page=mock_fetch,
+        )
+
+        with pytest.raises(RuntimeError):
+            await page.next_page()
+
     def test_async_page_sync_iteration(self) -> None:
         """AsyncPage supports sync iteration over current page."""
         pagination = Pagination(total=100, page=1, limit=10)
