@@ -102,10 +102,10 @@ def _peek(file: IO[bytes]) -> bytes:
 
 def _describe(name: str | None, head: bytes) -> tuple[str, str]:
     """Choose the filename and content type of a file without a content type."""
+    detected = sniff_content_type(head)
     if name:
         by_extension = EXTENSION_TO_CONTENT_TYPE.get(Path(name).suffix.lower())
-        return name, by_extension or sniff_content_type(head) or CONTENT_TYPE_PDF
-    detected = sniff_content_type(head)
+        return name, detected or by_extension or CONTENT_TYPE_PDF
     if detected is None:
         return "document", CONTENT_TYPE_PDF
     return f"document{_DEFAULT_EXTENSIONS[detected]}", detected
@@ -144,9 +144,10 @@ def prepare_file_upload(
 
     Args:
         file: File input - Path, bytes, or file-like object.
-        content_type: Content type override. If not provided, it is taken from
-            the file extension or, without a known one, detected from the first
-            bytes of bytes and file-like objects. ``application/pdf`` if unknown.
+        content_type: Content type override. If not provided, a Path uses its
+            extension. Bytes and file-like objects use their first bytes or, if
+            those are not of a known type, the extension of the filename.
+            ``application/pdf`` if both are unknown.
         filename: Filename override. If not provided, it is the name of the Path
             or file object, or ``document`` with the extension of the detected type.
 

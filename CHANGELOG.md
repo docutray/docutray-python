@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `bytes` and binary file objects without a name or `content_type` are sent with the type detected from their first bytes (PDF, PNG, JPEG, WebP, TIFF, GIF or BMP) and a matching file name, such as `document.png`. Before, they were always sent as `application/pdf`. Unknown content still is.
-- An open file whose name has a known extension, such as `open("scan.png", "rb")`, is sent with that type instead of `application/pdf`.
+- An open file with a name, such as `open("scan.png", "rb")`, and `bytes` with a file name are sent with the type of their content or, if it is not recognized, of their extension. Before, they were always sent as `application/pdf`. A `Path` still uses its extension.
 
 ## [0.6.0] - 2026-12-07
 
